@@ -13,8 +13,9 @@ services:
     runtime: node
     plan: free
     buildCommand: npm ci && cd path-ai && npm ci && npx prisma generate && npx next build
-    # Migrations and the (idempotent) seed run at start: the build step can't reliably reach the database.
-    startCommand: cd path-ai && npx prisma migrate deploy && npx tsx prisma/seed.ts && cd .. && node start.js
+    # start.js brings the website up first, then runs Path AI's migrations and (idempotent) seed,
+    # retrying every minute — so an unreachable database never takes the whole site down.
+    startCommand: node start.js
     healthCheckPath: /
     envVars:
       - key: NODE_VERSION
