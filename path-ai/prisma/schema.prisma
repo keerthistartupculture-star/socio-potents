@@ -5,6 +5,9 @@
 
 generator client {
   provider = "prisma-client-js"
+  // Queries go through Node's pg driver (src/lib/createPrismaClient.ts): Prisma's built-in
+  // connector tries only IPv6 for dual-stack hosts like Neon and fails on IPv4-only hosts (Render).
+  previewFeatures = ["driverAdapters"]
 }
 
 datasource db {

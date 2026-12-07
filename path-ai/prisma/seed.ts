@@ -1,9 +1,10 @@
-import { PrismaClient, EducationLevel } from '@prisma/client';
+import { EducationLevel } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import { seedPathways } from './seedPathways';
+import { createPrismaClient } from '../src/lib/createPrismaClient';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 const COLLEGE_PLUS: EducationLevel[] = ['CLASS_12', 'DIPLOMA', 'UNDERGRADUATE', 'POSTGRADUATE', 'WORKING_PROFESSIONAL'];
 

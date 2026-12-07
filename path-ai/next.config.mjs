@@ -12,6 +12,9 @@ const nextConfig = {
     serverActions: {
       bodySizeLimit: '2mb',
     },
+    // The pg driver (database connection) is loaded from node_modules at runtime, not bundled:
+    // bundling it trips over its optional native add-on.
+    serverComponentsExternalPackages: ['pg', '@prisma/adapter-pg'],
   },
 };
 

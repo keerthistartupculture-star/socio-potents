@@ -102,7 +102,9 @@ async function diagnoseDatabase() {
 
 async function setUpDatabase() {
   for (let attempt = 1; ; attempt += 1) {
-    const ok = (await run('npx', ['prisma', 'migrate', 'deploy'])) && (await run('npx', ['tsx', 'prisma/seed.ts']));
+    // scripts/migrate.ts, not `prisma migrate deploy`: Prisma's own connector can't reach
+    // dual-stack databases (Neon) from Render, which has no IPv6. It reads the same migrations.
+    const ok = (await run('npx', ['tsx', 'scripts/migrate.ts'])) && (await run('npx', ['tsx', 'prisma/seed.ts']));
     if (ok) {
       console.log('Path AI database is ready.');
       return;

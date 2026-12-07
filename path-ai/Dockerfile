@@ -21,4 +21,4 @@ ENV PORT=4000
 EXPOSE 4000
 
 # Apply DB migrations and seed questions/careers/admin on every start (both are idempotent).
-CMD ["sh", "-c", "npx prisma migrate deploy && npx tsx prisma/seed.ts && npx next start -p ${PORT}"]
+CMD ["sh", "-c", "npx tsx scripts/migrate.ts && npx tsx prisma/seed.ts && npx next start -p ${PORT}"]

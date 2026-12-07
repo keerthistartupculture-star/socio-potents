@@ -72,7 +72,7 @@ npm ci
 npm run check:ai              # must end with "OK: the assessment AI is working."
 npx prisma generate
 npx next build
-npx prisma migrate deploy && npx tsx prisma/seed.ts
+npx tsx scripts/migrate.ts && npx tsx prisma/seed.ts
 npx next start -p 4000        # keep running (pm2/systemd)
 
 # 2. Website (port 3000)
