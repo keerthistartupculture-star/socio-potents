@@ -138,6 +138,17 @@ export const SAMPLE_REPORT = {
     day_60: ['Join one club or short course linked to design or science', 'Talk to someone who works in a suggested field'],
     day_90: ['Finish a small project to show at school', 'Discuss Class 11 subject choices with his teacher'],
   },
+  answerLink: {
+    career: 'Product / UX Designer',
+    said: 'I like making the slides for our group projects look clear so everyone gets it',
+    connection:
+      'Making information easy for other people to understand is the heart of design work, so this is one reason design came up first for Aarav.',
+  },
+  thisWeek: {
+    action: 'This week, Aarav can try one small design task for school.',
+    example:
+      'For example: offer to design the poster or slides for the science club event, then ask Aarav what he enjoyed and what felt hard.',
+  },
   disclaimer:
     'This report is a guide for exploring strengths and career interests. It is not a medical or psychological diagnosis, and it should be used alongside conversations with teachers, counsellors and your child.',
 };

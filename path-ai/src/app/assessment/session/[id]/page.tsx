@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { requireOwnedAssessment } from '@/lib/assessmentAccess';
+import { AccountGuard } from '@/components/auth/AccountGuard';
 import { AssessmentSessionClient } from '@/components/assessment/AssessmentSessionClient';
 import { DotGridBackground, BlobAccent, PathLines } from '@/components/marketing/BackgroundVectors';
 
@@ -26,7 +27,9 @@ export default async function AssessmentSessionPage({ params }: { params: { id: 
       <BlobAccent className="pointer-events-none absolute -right-28 -top-16 hidden h-[360px] w-[360px] opacity-[0.08] lg:block" />
       <BlobAccent flip className="pointer-events-none absolute -left-28 bottom-0 hidden h-[300px] w-[300px] opacity-[0.07] lg:block" />
       <div className="relative z-10">
-        <AssessmentSessionClient assessmentId={params.id} framework={access.assessment.framework} />
+        <AccountGuard ownerId={access.userId}>
+          <AssessmentSessionClient assessmentId={params.id} framework={access.assessment.framework} />
+        </AccountGuard>
       </div>
     </div>
   );

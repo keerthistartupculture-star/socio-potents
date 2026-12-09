@@ -374,9 +374,17 @@ export function buildReportNarrativePrompt(params: {
   learningStyleHint: string;
   studentFirstName: string;
   audience: 'PARENT' | 'STUDENT' | 'PROFESSIONAL';
+  /** The person's own answers, numbered by turn, so the report can point back to what they said. */
+  answers?: { order: number; answer: string }[];
 }): string {
   const { educationLevel, framework, personalitySummary, topCareers, userContext, learningStyleHint, studentFirstName, audience } =
     params;
+  const answers = (params.answers ?? []).slice(0, 24).map((a) => `#${a.order}: ${a.answer.replace(/\s+/g, ' ').slice(0, 400)}`);
+  const topCareer = topCareers[0] ?? 'the top suggestion';
+  const weekExamples =
+    audience === 'PROFESSIONAL'
+      ? 'from their current job or a side project (a meeting to sit in on, a small task to volunteer for, a tool to try)'
+      : 'from school life: a specific class, a school project, or a club or team (e.g. "offer to design the poster for the science club event")';
   // Reader, everyday examples and the "tips" section all follow the audience, so a working
   // professional never gets homework advice and a Class 12 student isn't addressed via parents.
   const reader =
@@ -436,6 +444,21 @@ methods works best for most people. study_tips: 3-5 concrete tips worth trying.
 
 For "parent_tips": ${tipsInstruction}. Concrete, doable this week.
 
+${studentFirstName.toUpperCase()}'S OWN ANSWERS (numbered):
+${answers.length ? answers.join(String.fromCharCode(10)) : '(not available)'}
+
+For "recommendation_link": connect ${JSON.stringify(topCareer)} to ONE thing ${studentFirstName} actually said.
+- "answer_number": the number of the answer you use.
+- "said": 3-20 words COPIED EXACTLY from that answer (no rewording, no added words). Pick an answer
+  about an activity, subject, hobby or way of working — never one about feelings, family, health,
+  money or anything private.
+- "connection": 1-2 plain sentences on why that answer points towards ${JSON.stringify(topCareer)}.
+If no answer genuinely connects, use answer_number 0 and empty strings.
+
+For "this_week": ONE small, specific thing ${studentFirstName} can do in the next 7 days, in under an
+hour, that tests their interest in ${JSON.stringify(topCareer)}. "action" is one short sentence;
+"example" is a concrete example ${weekExamples}.
+
 Respond with ONLY valid JSON:
 {
   "executive_summary": "<3-4 simple sentences: what came through in ${studentFirstName}'s answers, study ideas to try, and which career areas may be worth exploring>",
@@ -448,6 +471,8 @@ Respond with ONLY valid JSON:
     "study_tips": ["<tip>", "<tip>", "<tip>"]
   },
   "parent_tips": ["<tip>", "<tip>", "<tip>", "<tip>"],
+  "recommendation_link": { "answer_number": 0, "said": "<exact words from that answer>", "connection": "<1-2 sentences>" },
+  "this_week": { "action": "<one sentence>", "example": "<one concrete example>" },
   "work_study_style": {
     "how_they_learn": "<1 sentence>",
     "how_they_solve_problems": "<1 sentence>",

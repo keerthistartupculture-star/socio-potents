@@ -10,6 +10,7 @@ import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { buttonClasses } from '@/components/ui/Button';
+import { AccountGuard } from '@/components/auth/AccountGuard';
 import { PersonalityMiniChart } from '@/components/dashboard/PersonalityMiniChart';
 import { fitLabel } from '@/lib/parentReport';
 import { DotGridBackground, BlobAccent, PathLines, CompassRings } from '@/components/marketing/BackgroundVectors';
@@ -63,6 +64,7 @@ export default async function DashboardPage() {
   const attemptNumber = (id: string) => user.assessments.length - user.assessments.findIndex((a) => a.id === id);
 
   return (
+    <AccountGuard ownerId={userId}>
     <div>
       {/* Welcome banner */}
       <section className="relative overflow-hidden bg-muted/40">
@@ -286,6 +288,7 @@ export default async function DashboardPage() {
         </div>
       </div>
     </div>
+    </AccountGuard>
   );
 }
 

@@ -10,6 +10,8 @@ import {
   exploreStepsFor,
   firstName,
   fitLabel,
+  mbtiPlainGuide,
+  MBTI_INTRO,
   normalizeAudience,
   plainList,
   plainStrengths,
@@ -23,8 +25,8 @@ import {
 
 // Server-side PDF generation (spec §12/§34). Reports are rendered from the already-persisted
 // reportJson (see reportService.ts) so re-rendering never re-runs the assessment or AI calls.
-// The PDF is written for parents: personality results only ever appear through the plain-language
-// helpers in lib/parentReport — never as type codes, trait names or confidence numbers.
+// Personality results only appear through the plain-language helpers in lib/parentReport. The one
+// exception is the MBTI explainer for Class 12+ reports, which names the letters to explain them.
 
 const REPORTS_DIR = path.join(process.cwd(), 'storage', 'reports');
 
@@ -242,6 +244,7 @@ function ReportDocument({ report }: { report: any }) {
   const areas = careerAreas(matches);
   const areaColor = (a: string) => AREA_COLORS[areas.findIndex((x) => x.area === a) % AREA_COLORS.length];
   const studyHeadline = studyStartingPoint(approaches);
+  const mbti = mbtiPlainGuide(report.personalityProfile);
   const plan = report.actionPlan ?? { day_30: [], day_60: [], day_90: [] };
   const roadmap: string[] = report.careerRoadmap ?? [];
   const planChars = [...(plan.day_30 ?? []), ...(plan.day_60 ?? []), ...(plan.day_90 ?? [])].join('').length;
@@ -298,6 +301,32 @@ function ReportDocument({ report }: { report: any }) {
       h(Text, { style: styles.paragraph }, plainText(report.executiveSummary)),
       report.personalityAnalysis ? h(Text, { style: styles.paragraph }, plainText(report.personalityAnalysis)) : null,
 
+      report.answerLink || report.thisWeek
+        ? h(
+            View,
+            { wrap: false },
+            h(Text, { style: styles.h2 }, 'Your next step'),
+            report.answerLink
+              ? h(
+                  View,
+                  { style: styles.box },
+                  h(Text, { style: styles.boxTitle }, `Why ${report.answerLink.career} came up`),
+                  h(Text, { style: { ...styles.paragraph, fontFamily: 'Helvetica-Oblique' } }, `${name} said: "${report.answerLink.said}"`),
+                  h(Text, {}, plainText(report.answerLink.connection))
+                )
+              : null,
+            report.thisWeek
+              ? h(
+                  View,
+                  { style: { ...styles.box, backgroundColor: '#FFFBEA', marginTop: 6 } },
+                  h(Text, { style: styles.boxTitle }, audience === 'PARENT' ? `One thing ${name} can try this week` : 'One thing to try this week'),
+                  h(Text, { style: styles.paragraph }, plainText(report.thisWeek.action)),
+                  h(Text, {}, plainText(report.thisWeek.example))
+                )
+              : null
+          )
+        : null,
+
       h(Text, { style: styles.h2, minPresenceAhead: 120 }, `What came through in ${name}'s answers`),
       h(Text, { style: styles.note }, `Longer bar = came through more clearly in what ${name} said. These are self-described tendencies, not tested skills.`),
       ...strengths.map((s) =>
@@ -320,6 +349,23 @@ function ReportDocument({ report }: { report: any }) {
             { style: styles.box },
             h(Text, { style: styles.boxTitle, minPresenceAhead: 40 }, 'How this might show up day to day'),
             ...bullets(plainList(report.naturalStrengths))
+          )
+        : null,
+
+      mbti
+        ? h(
+            View,
+            { wrap: false },
+            h(Text, { style: styles.h2 }, `What ${mbti.code} means, in plain English`),
+            h(Text, { style: styles.note }, MBTI_INTRO),
+            ...mbti.letters.map((l) =>
+              h(
+                View,
+                { key: l.pair, style: { ...styles.box, marginTop: 3 } },
+                h(Text, { style: styles.boxTitle }, `${l.letter} = ${l.name}  (${l.question}: ${l.pair})`),
+                h(Text, {}, l.meaning + (l.balanced ? ' The answers were close to the middle here, so this letter could easily go either way.' : ''))
+              )
+            )
           )
         : null,
 

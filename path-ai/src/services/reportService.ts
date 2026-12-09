@@ -6,6 +6,15 @@ import { buildReportNarrativePrompt } from '@/config/prompts/taskPrompts';
 import { isMinorEducationLevel } from '@/config/frameworks';
 import { renderReportPdf } from '@/services/pdfService';
 import { audienceCopy, audienceForEducation, type ReportAudience } from '@/lib/parentReport';
+import {
+  fallbackConnection,
+  fallbackThisWeek,
+  pickAnswerForCareer,
+  verifiedQuote,
+  type AnswerLink,
+  type AnswerTurn,
+  type ThisWeek,
+} from '@/lib/reportNextStep';
 
 // Report pipeline (spec §30): personality -> strengths -> interests -> career matching
 // (already done by earlier stages) -> AI narrative -> structured Report JSON -> PDF. The
@@ -27,6 +36,10 @@ const narrativeSchema = z.object({
   development_areas: z.array(z.string()),
   learning_style: learningStyleSchema,
   parent_tips: z.array(z.string()).default([]),
+  recommendation_link: z
+    .object({ answer_number: z.coerce.number().default(0), said: z.string().default(''), connection: z.string().default('') })
+    .optional(),
+  this_week: z.object({ action: z.string().default(''), example: z.string().default('') }).optional(),
   work_study_style: z.object({
     how_they_learn: z.string(),
     how_they_solve_problems: z.string(),
@@ -290,14 +303,20 @@ export async function generateReport(assessmentId: string) {
     where: { id: assessmentId },
     include: { user: true },
   });
-  const [personalityScore, recommendations] = await Promise.all([
+  const [personalityScore, recommendations, responseRows] = await Promise.all([
     prisma.personalityScore.findUniqueOrThrow({ where: { assessmentId } }),
     prisma.careerRecommendation.findMany({
       where: { assessmentId },
       orderBy: { rank: 'asc' },
       include: { career: { include: { category: true } } },
     }),
+    prisma.questionResponse.findMany({
+      where: { assessmentId },
+      orderBy: { order: 'asc' },
+      select: { order: true, questionTextSnapshot: true, responseText: true },
+    }),
   ]);
+  const answers: AnswerTurn[] = responseRows.map((r) => ({ order: r.order, question: r.questionTextSnapshot, answer: r.responseText }));
 
   const report = await prisma.report.upsert({
     where: { assessmentId },
@@ -320,7 +339,7 @@ export async function generateReport(assessmentId: string) {
   const studentFirstName = (assessment.user.name ?? '').trim().split(/\s+/)[0] || 'Your child';
   const audience = audienceForEducation(assessment.educationLevelAtTime);
 
-  let narrative;
+  let narrative: z.infer<typeof narrativeSchema>;
   if (!assessment.isDemo && isGeminiConfigured()) {
     try {
       narrative = await generateStructuredJson(
@@ -333,6 +352,7 @@ export async function generateReport(assessmentId: string) {
           learningStyleHint: learningStyleHintText(learningStyle),
           studentFirstName,
           audience,
+          answers,
         }),
         narrativeSchema,
         { temperature: 0.6, maxOutputTokens: 2048 }
@@ -351,6 +371,33 @@ export async function generateReport(assessmentId: string) {
   } else {
     narrative = fallbackNarrative(studentFirstName, topCareerTitles, learningStyle, audience, reads);
   }
+
+  // Tie the top suggestion to the person's own words, and give one thing to try this week. The AI's
+  // quote is kept only if it really appears in the answer it cites; otherwise a matching answer is
+  // picked without AI, and if nothing matches the report simply leaves the quote out.
+  const top = recommendations[0];
+  let answerLink: AnswerLink | null = null;
+  if (top) {
+    const ai = narrative.recommendation_link;
+    const aiQuote = ai ? verifiedQuote(answers, ai.answer_number, ai.said) : null;
+    if (aiQuote && ai?.connection.trim()) {
+      answerLink = { career: top.career.title, said: aiQuote, connection: ai.connection.trim() };
+    } else {
+      const picked = pickAnswerForCareer(answers, {
+        title: top.career.title,
+        category: top.career.category.name,
+        skills: top.career.skillsRequired,
+        description: top.career.description,
+      });
+      if (picked) answerLink = { career: top.career.title, said: picked.said, connection: fallbackConnection(studentFirstName, top.career.title) };
+    }
+  }
+  const aiWeek = narrative.this_week;
+  const thisWeek: ThisWeek | null = top
+    ? aiWeek?.action.trim() && aiWeek.example.trim()
+      ? { action: aiWeek.action.trim(), example: aiWeek.example.trim() }
+      : fallbackThisWeek(audience, studentFirstName, top.career.title, top.career.category.name)
+    : null;
 
   const reportJson = {
     meta: {
@@ -396,6 +443,8 @@ export async function generateReport(assessmentId: string) {
     suggestedActivities: narrative.suggested_activities,
     careerRisksConsiderations: narrative.career_risks_considerations,
     actionPlan: narrative.action_plan_30_60_90,
+    answerLink,
+    thisWeek,
     disclaimer: audienceCopy(audience, studentFirstName).disclaimer,
   };
 

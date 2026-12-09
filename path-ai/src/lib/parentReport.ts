@@ -332,3 +332,69 @@ export function audienceCopy(audience: ReportAudience, name: string) {
       };
   }
 }
+
+export interface MbtiLetter {
+  letter: string;
+  name: string; // the side this person leans to, e.g. "Introversion"
+  pair: string; // e.g. "Extraversion (E) or Introversion (I)"
+  question: string; // what the pair is about, in plain words
+  meaning: string; // what leaning this way usually looks like day to day
+  balanced: boolean; // close to the middle — the letter could easily go the other way
+}
+
+const MBTI_PAIRS: { key: string; question: string; sides: [string, string, string, string][] }[] = [
+  {
+    key: 'E_I',
+    question: 'Where you get your energy',
+    sides: [
+      ['E', 'Extraversion', 'Gets energy from being with people, and often thinks out loud.', 'Extraversion (E) or Introversion (I)'],
+      ['I', 'Introversion', 'Recharges with quiet time, and likes to think before speaking.', 'Extraversion (E) or Introversion (I)'],
+    ],
+  },
+  {
+    key: 'S_N',
+    question: 'What you notice first',
+    sides: [
+      ['S', 'Sensing', 'Notices facts, details and what is real and practical right now.', 'Sensing (S) or Intuition (N)'],
+      ['N', 'Intuition', 'Notices patterns, ideas and what could be possible in the future.', 'Sensing (S) or Intuition (N)'],
+    ],
+  },
+  {
+    key: 'T_F',
+    question: 'How you make decisions',
+    sides: [
+      ['T', 'Thinking', 'Decides mostly by logic: what makes the most sense and is fair to everyone.', 'Thinking (T) or Feeling (F)'],
+      ['F', 'Feeling', 'Decides mostly by values: how the choice will affect the people involved.', 'Thinking (T) or Feeling (F)'],
+    ],
+  },
+  {
+    key: 'J_P',
+    question: 'How you like to organise your time',
+    sides: [
+      ['J', 'Judging', 'Likes plans, lists and finishing things early. ("Judging" does not mean judgemental.)', 'Judging (J) or Perceiving (P)'],
+      ['P', 'Perceiving', 'Likes to keep options open, adapt as things change, and often works in bursts.', 'Judging (J) or Perceiving (P)'],
+    ],
+  },
+];
+
+/** What MBTI is, in one breath — shown above the letters. */
+export const MBTI_INTRO =
+  'MBTI (Myers-Briggs Type Indicator) is a popular way to describe four everyday preferences. Each letter is one side of a pair, like being left- or right-handed: both sides are normal and neither is better. It does not measure intelligence or ability, and preferences can shift as you grow.';
+
+/**
+ * Plain-English reading of an MBTI result, letter by letter. The rest of the report avoids type
+ * vocabulary; this is the one place it is named, because students and schools ask "what is my
+ * type?" and deserve an honest explanation rather than silence.
+ */
+export function mbtiPlainGuide(profile: PersonalityProfileInput & { mbtiType?: string | null }): { code: string; letters: MbtiLetter[] } | null {
+  if (profile.framework !== 'MBTI') return null;
+  const letters = MBTI_PAIRS.map(({ key, question, sides }, i) => {
+    const stored = profile.mbti?.scores?.[key]?.score;
+    const fromType = profile.mbtiType?.toUpperCase()[i];
+    // Stored scores lean toward the SECOND letter; fall back to the saved type code.
+    const second = stored !== undefined ? stored >= 50 : fromType === sides[1][0];
+    const [letter, name, meaning, pair] = sides[second ? 1 : 0];
+    return { letter, name, pair, question, meaning, balanced: stored !== undefined && stored >= 40 && stored <= 60 };
+  });
+  return { code: letters.map((l) => l.letter).join(''), letters };
+}
