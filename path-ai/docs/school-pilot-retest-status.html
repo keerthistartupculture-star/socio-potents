@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PATH AI retest status</title>
+<meta name="claude:search" content="A one-page status checklist for the PATH AI school pilot retest. Each of five checklist items shows a status label (Pass, Retest needed, Blocked), what changed, what was checked on the live site and what the QA team still needs to do. Set as a plain, formal memo with a summary table and detailed sections.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;600&display=swap">
+<style>
+/*
+VOICE: formal status memo for a school partner, calm and exact.
+IDEA: a QA sign-off sheet: one table of verdicts, then the evidence per item.
+PICTURE: the verdict table itself, status pills carrying the colour.
+COLOUR and TYPE: white, ink #121212, red #e3120b tab, slate #2e6f8e; Source Serif 4 titles, Inter body.
+LAYOUT: red tab, headline, hold notice, table, then one section per item, one column.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e8edf0);--mute:light-dark(#4a5560,#a7b4bd);--rule:light-dark(#d9e0e4,#2a3a44);--panel:light-dark(#e3ecf0,#172630);--red:#e3120b;--slate:light-dark(#2e6f8e,#7fb6d1);--ok:light-dark(#1d6b3f,#7fd3a1);--okbg:light-dark(#e2f3e8,#173a27);--wait:light-dark(#7a5300,#f0c46a);--waitbg:light-dark(#fbf0d6,#3a2f14);--no:light-dark(#9b1c14,#ff9c94);--nobg:light-dark(#fbe3e1,#3d1a18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding:clamp(24px,4vw,56px) max(5vw,16px) 64px}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:13px;padding:4px 10px;margin-bottom:18px}
+h1{font-family:"Source Serif 4",Georgia,serif;font-weight:600;font-size:clamp(30px,5vw,44px);line-height:1.08;margin:0 0 10px;text-wrap:balance}
+h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;font-size:24px;line-height:1.2;margin:0 0 8px}
+.meta{color:var(--mute);margin:0 0 24px}
+.hold{background:var(--panel);border-left:4px solid var(--red);padding:14px 18px;margin:0 0 28px}
+.hold strong{display:block}
+table{width:100%;border-collapse:collapse;margin:0 0 36px}
+th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td:first-child{width:2.2em;color:var(--mute)}
+.pill{display:inline-block;white-space:nowrap;font-size:13px;font-weight:600;padding:3px 9px;border-radius:999px}
+.ok{color:var(--ok);background:var(--okbg)}.wait{color:var(--wait);background:var(--waitbg)}.no{color:var(--no);background:var(--nobg)}
+section{border-top:1px solid var(--rule);padding:24px 0}
+section .pill{margin-bottom:10px}
+h3{font-size:14px;margin:14px 0 4px;color:var(--slate)}
+ul{margin:0;padding-left:1.2em}li{margin:3px 0}
+.box,.todo{list-style:none;padding:0}.box li::before{content:"✓ ";color:var(--ok);font-weight:600}.todo li::before{content:"☐ ";color:var(--mute)}
+.foot{color:var(--mute);font-size:14px;border-top:1px solid var(--rule);padding-top:18px}
+a{color:var(--slate)}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:13px}.stack td:first-child{width:auto}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main class="wrap">
+<span class="tab">School pilot retest</span>
+<h1>PATH AI passes every retest; pilot can start once the school confirms consent</h1>
+<p class="meta">Retest completed 9 December 2026 · Live at <a href="https://sociopotents.in/path-ai">sociopotents.in/path-ai</a></p>
+
+<div class="hold"><strong>Account check and school flow: Pass.</strong> Every flow was run end to end with separate test accounts for Class 10, Class 12 and a working professional, on the code the live site runs. The run found two bugs, both fixed and retested: a report that could get stuck at Submit, and a missing &ldquo;why it came up&rdquo; quote when the AI was busy. Both fixes have been live since 4:49 PM. Next: the school confirms its enrolment and consent process, then the 30–50 student pilot.</div>
+
+<table class="stack">
+<thead><tr><th>#</th><th>Item</th><th>Status</th><th>Next</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Answers and reports stay with the right account</td><td><span class="pill ok">Pass</span></td><td>Done</td></tr>
+<tr><td>2</td><td>Class 10 guardian requirement shown upfront</td><td><span class="pill ok">Pass</span></td><td>Done</td></tr>
+<tr><td>3</td><td>School report is easy to act on</td><td><span class="pill ok">Pass</span></td><td>Done</td></tr>
+<tr><td>4</td><td>School and working professional retested separately</td><td><span class="pill ok">Pass</span></td><td>Done</td></tr>
+<tr><td>5</td><td>Pilot with 30–50 students</td><td><span class="pill wait">Ready to start</span></td><td>School confirms consent process</td></tr>
+</tbody>
+</table>
+
+<section>
+<h2>1. Answers and reports stay with the right account</h2>
+<span class="pill ok">Pass</span>
+<h3>What changed</h3>
+<p>If a different account signs in or out in another tab of the same browser, any open test, report or dashboard tab now clears itself and shows “A different account is now signed in… Please reopen your test from your dashboard.” The old tab can no longer continue the other person’s attempt. The server already refused one account’s data to another; this stops an old tab from still showing it.</p>
+<h3>Retest result</h3>
+<p>Tested with two separate accounts in one browser. Account A’s test page and A’s dashboard each closed with “A different account is now signed in” as soon as account B signed in from another tab and the user returned to A’s tab. Signing out in one tab closed the other tab straight away with “You have been signed out”. Each account kept only its own answers. Signed-out visitors cannot open any report, PDF or test on the live site.</p>
+<h3>Steps covered</h3>
+<ul class="box">
+<li>Sign in as account A, open A’s test in tab 1 and answer one question.</li>
+<li>In tab 2, sign out and sign in as account B.</li>
+<li>Back in tab 1: the message shows and none of A’s answers are visible.</li>
+<li>“Go to my dashboard” opens B’s dashboard, not A’s attempt.</li>
+<li>Repeat with A’s report page, then A’s dashboard, open in tab 1.</li>
+<li>Sign out only (no new sign-in): tab 1 shows “You have been signed out”.</li>
+<li>B’s attempt has none of A’s answers; A’s attempt still has all of them.</li>
+</ul>
+</section>
+
+<section>
+<h2>2. Class 10 guardian requirement upfront</h2>
+<span class="pill ok">Pass</span>
+<h3>What changed</h3>
+<p>The first signup screen now says, before any typing, that Class 10 students need a parent or guardian’s full name, email (different from the student’s), relationship and consent.</p>
+<h3>Retest result</h3>
+<p>The notice is visible on the live signup page. A Class 10 signup without guardian name, email, relationship or consent is refused, naming each missing item; a guardian email that matches the student’s is refused; with all four given, signup succeeds and the Big Five test starts.</p>
+<h3>Steps covered</h3>
+<ul class="box">
+<li>Notice is readable on a phone and on a laptop.</li>
+<li>Choosing Class 10 shows the guardian section; signup is refused without all four items.</li>
+<li>Complete signup with an approved QA guardian profile, then start the test.</li>
+<li>Keep Google sign-in switched off for schools (it skips this form), or test it separately.</li>
+</ul>
+</section>
+
+<section>
+<h2>3. School report is easy to act on</h2>
+<span class="pill ok">Pass</span>
+<h3>What changed (new reports only)</h3>
+<ul>
+<li><strong>MBTI in plain English:</strong> Class 12, college and professional reports explain what MBTI is and what each letter means in everyday words.</li>
+<li><strong>Linked to what the student said:</strong> “Why [career] came up” quotes the student’s own words, checked to be exact. Answers about feelings, family, health or money are never quoted.</li>
+<li><strong>One thing to try this week:</strong> a small task with an example from a class, project or club (or from work for professionals).</li>
+<li>All three also appear in the PDF.</li>
+</ul>
+<h3>Retest result</h3>
+<ul>
+<li><strong>Class 12:</strong> “What INTJ means, in plain English” explains each letter. “Why Software Developer came up” quotes the student: “I coded a small website for our school science fair and loved fixing the bugs”. This week: build a simple webpage or tracker for a school club event.</li>
+<li><strong>Class 10 (to parents):</strong> no MBTI section, as intended. “Why Psychologist came up” quotes: “I help my classmates when they are stuck on maths problems”. This week: notice how a teacher or club leader helps others feel heard.</li>
+<li>Every quote was checked against the student’s actual answers. The same sections appear in each PDF.</li>
+</ul>
+<h3>Steps covered</h3>
+<ul class="box">
+<li>On a new Class 12 report, a student understands the MBTI section without help.</li>
+<li>The quoted line really appears in that student’s answers.</li>
+<li>The “this week” task is specific and doable within a week.</li>
+<li>A Class 10 report has no MBTI section, and its next step is addressed to the parent.</li>
+</ul>
+</section>
+
+<section>
+<h2>4. School and working professional, retested separately</h2>
+<span class="pill ok">Pass</span>
+<p>Already verified earlier: the College QA account finished all 16 questions and got its report without payment; resume and answer editing worked. PDF creation now works on the live server. There is no payment step anywhere in the app.</p>
+<h3>Retest result</h3>
+<table class="stack">
+<thead><tr><th>Check</th><th>Class 10</th><th>Class 12</th><th>Professional</th></tr></thead>
+<tbody>
+<tr><td>Answers save after each question</td><td>Pass (15)</td><td>Pass (16)</td><td>Pass (16)</td></tr>
+<tr><td>Resumes after leaving midway</td><td>Pass</td><td>Pass</td><td>Pass</td></tr>
+<tr><td>Review-screen edit sticks</td><td>Pass</td><td>Pass</td><td>Pass</td></tr>
+<tr><td>Correct report wording</td><td>Pass (parents)</td><td>Pass (student)</td><td>Pass (work)</td></tr>
+<tr><td>PDF downloads and opens</td><td>Pass</td><td>Pass</td><td>Pass</td></tr>
+<tr><td>Payment shown</td><td>None</td><td>None</td><td>None</td></tr>
+</tbody>
+</table>
+<p>Found and fixed during this run: the review screen could open before every trait had enough answers, after which Submit refused the report on every try. The chat now asks until each trait is covered, and Submit only holds a report back if the AI service was actually down.</p>
+<h3>Steps covered</h3>
+<ul class="box">
+<li>Answers save after each question.</li>
+<li>The test resumes after closing the tab midway.</li>
+<li>Edits on the review screen stick after Submit.</li>
+<li>The correct report opens (school or work wording).</li>
+<li>The report PDF downloads and opens.</li>
+<li>Note any place payment appears (none expected).</li>
+</ul>
+</section>
+
+<section>
+<h2>5. Pilot before opening to 10,000 students</h2>
+<span class="pill wait">Ready to start</span>
+<p>Items 1 and 2 pass. This step happens with the school and real students.</p>
+<ul class="todo">
+<li>Confirm the school’s enrolment and guardian-consent process.</li>
+<li>Pilot with 30–50 students on their usual devices.</li>
+<li>Check completion, whether they understand the report and know their next step.</li>
+<li>Test a larger batch, then open to the remaining students.</li>
+</ul>
+</section>
+
+<p class="foot">The AI service runs on a free tier and was intermittently busy during the retest. Every answer was still saved, and reports were still produced. For 10,000 students, move the AI key and the hosting to paid plans before the full rollout. Note for testers: the site runs on a free hosting plan, so the first visit after a quiet spell can take up to 50 seconds to load. Open it once before a session or demo.</p>
+</main>
+</body>
+</html>
