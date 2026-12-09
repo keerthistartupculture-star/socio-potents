@@ -23,6 +23,8 @@ import {
   Hand,
   Info,
   Route,
+  Quote,
+  CalendarCheck,
 } from 'lucide-react';
 import { DotGridBackground, BlobAccent } from '@/components/marketing/BackgroundVectors';
 import { StepFlow } from '@/components/marketing/StepFlow';
@@ -35,6 +37,8 @@ import {
   exploreStepsFor,
   firstName,
   fitLabel,
+  mbtiPlainGuide,
+  MBTI_INTRO,
   normalizeAudience,
   plainList,
   plainStrengths,
@@ -47,6 +51,7 @@ import {
   type StudyApproach,
   type PersonalityProfileInput,
 } from '@/lib/parentReport';
+import type { AnswerLink, ThisWeek } from '@/lib/reportNextStep';
 
 interface CareerMatch {
   careerId: string;
@@ -63,7 +68,7 @@ export interface ReportJson {
   meta: { studentName: string; assessmentDate: string; assessmentType: 'BIG_FIVE' | 'MBTI'; educationLevel: string; assessmentId: string; audience?: 'PARENT' | 'STUDENT' | 'PROFESSIONAL' | 'SELF' };
   executiveSummary: string;
   personalityAnalysis?: string;
-  personalityProfile: PersonalityProfileInput & { confidenceOverall: number };
+  personalityProfile: PersonalityProfileInput & { confidenceOverall: number; mbtiType?: string | null };
   naturalStrengths: string[];
   developmentAreas: string[];
   learningStyle?: { type: string; description: string; study_tips: string[] };
@@ -75,6 +80,9 @@ export interface ReportJson {
   suggestedActivities: string[];
   careerRisksConsiderations: string;
   actionPlan: { day_30: string[]; day_60: string[]; day_90: string[] };
+  // Added for the school pilot; older reports don't have them and simply skip these sections.
+  answerLink?: AnswerLink | null;
+  thisWeek?: ThisWeek | null;
   disclaimer: string;
 }
 
@@ -111,6 +119,8 @@ export function ReportView({ report, reportId, pdfHref }: { report: ReportJson; 
   const scales = everydayScales(report.personalityProfile);
   const areas = careerAreas(report.careerMatches);
   const studyHeadline = studyStartingPoint(approaches);
+  const mbti = mbtiPlainGuide(report.personalityProfile);
+  const you = audience === 'PARENT' ? name : 'you';
 
   return (
     <div className="relative overflow-hidden">
@@ -166,6 +176,36 @@ export function ReportView({ report, reportId, pdfHref }: { report: ReportJson; 
             )}
           </CardContent>
         </Card>
+
+        {/* One concrete next step, tied to what the person actually said. */}
+        {(report.answerLink || report.thisWeek) && (
+          <Card className="mt-6 border-[#F5C400]">
+            <CardHeader><CardTitle>Your next step</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              {report.answerLink && (
+                <div>
+                  <p className="text-sm font-semibold">Why {report.answerLink.career} came up</p>
+                  <blockquote className="mt-2 flex gap-2 rounded-lg bg-muted/50 p-3 text-sm italic">
+                    <Quote className="mt-0.5 h-4 w-4 shrink-0 text-[#C9A000]" aria-hidden />
+                    <span>
+                      <span className="sr-only">{name} said: </span>&ldquo;{report.answerLink.said}&rdquo;
+                    </span>
+                  </blockquote>
+                  <p className="mt-2 text-sm text-muted-foreground">{plainText(report.answerLink.connection)}</p>
+                </div>
+              )}
+              {report.thisWeek && (
+                <div className="rounded-lg bg-[#FFFBEA] p-4">
+                  <p className="flex items-center gap-2 text-sm font-semibold">
+                    <CalendarCheck className="h-4 w-4" aria-hidden /> One thing {you === 'you' ? 'to try' : `${name} can try`} this week
+                  </p>
+                  <p className="mt-1.5 text-sm">{plainText(report.thisWeek.action)}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{plainText(report.thisWeek.example)}</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Strengths */}
         <Card className="mt-6">
@@ -244,6 +284,32 @@ export function ReportView({ report, reportId, pdfHref }: { report: ReportJson; 
             )}
           </CardContent>
         </Card>
+
+        {mbti && (
+          <Card className="mt-6">
+            <CardHeader>
+              <CardTitle>What {mbti.code} means, in plain English</CardTitle>
+              <p className="text-xs text-muted-foreground">{MBTI_INTRO}</p>
+            </CardHeader>
+            <CardContent>
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {mbti.letters.map((l) => (
+                  <li key={l.pair} className="flex gap-3 rounded-lg border border-border p-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A0A0A] text-base font-bold text-[#F5C400]" aria-hidden>
+                      {l.letter}
+                    </span>
+                    <div>
+                      <p className="text-xs text-muted-foreground">{l.question}: {l.pair}</p>
+                      <p className="text-sm font-semibold">{l.letter} = {l.name}</p>
+                      <p className="text-sm text-muted-foreground">{l.meaning}</p>
+                      {l.balanced && <p className="mt-1 text-xs text-muted-foreground">The answers were close to the middle here, so this letter could easily go either way.</p>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Everyday style sliders */}
         <Card className="mt-6">

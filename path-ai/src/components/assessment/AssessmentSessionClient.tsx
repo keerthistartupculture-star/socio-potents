@@ -8,6 +8,13 @@ import { Send, LogOut, CheckCircle2, RotateCcw, WifiOff, Pencil } from 'lucide-r
 import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Input';
 import { Progress } from '@/components/ui/Progress';
+import { requestAccountCheck } from '@/components/auth/AccountGuard';
+
+// The server answers 401/404 when this attempt isn't the signed-in account's — usually because
+// another profile signed in from a different tab. Ask the account guard to confirm and close the tab.
+function checkAccountOn(res: Response) {
+  if (res.status === 401 || res.status === 404) requestAccountCheck();
+}
 
 interface Turn {
   order: number;
@@ -76,6 +83,7 @@ function ReviewAnswer({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        checkAccountOn(res);
         setError(data.error ?? 'Your change was not saved. Please try again.');
         return;
       }
@@ -194,7 +202,10 @@ export function AssessmentSessionClient({ assessmentId }: { assessmentId: string
     try {
       const res = await fetch(`${BASE_PATH}/api/assessment/${assessmentId}/question`, { cache: 'no-store' });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (!res.ok) {
+        checkAccountOn(res);
+        throw new Error(data.error);
+      }
       if (data.done) {
         router.push('/dashboard');
         return;
@@ -242,6 +253,7 @@ export function AssessmentSessionClient({ assessmentId }: { assessmentId: string
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        checkAccountOn(res);
         // The typed answer stays in the box so it can be sent again as-is.
         setSendError(data.error ?? 'This answer may not have been saved. Please send it again.');
         setPhase('asking');
@@ -284,6 +296,7 @@ export function AssessmentSessionClient({ assessmentId }: { assessmentId: string
         router.push(`/report/${data.reportId}`);
         return;
       }
+      checkAccountOn(res);
       setSubmitError(data.error ?? 'All your answers are saved, but the report could not be built yet. Please press Submit again.');
       setPhase('review');
     } catch {

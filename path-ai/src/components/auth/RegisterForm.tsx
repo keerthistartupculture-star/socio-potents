@@ -162,6 +162,25 @@ export function RegisterForm() {
       <h1 className="text-2xl font-bold">Create your account</h1>
       <p className="mt-1 text-sm text-muted-foreground">Step {step} of 2 · Fields marked * are required</p>
 
+      {/* Shown before any typing so Class 10 students don't find out at the last step that they
+          need a parent/guardian present, and have to abandon a half-filled form. */}
+      {(step === 1 || isMinor) && (
+        <aside
+          aria-labelledby="guardian-notice-heading"
+          className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-900"
+        >
+          <p id="guardian-notice-heading" className="font-medium">Class 10 student? Sign up with a parent or guardian.</p>
+          <p className="mt-1">Before you can start, we will need your parent or guardian&apos;s:</p>
+          <ul className="mt-1 list-disc pl-5">
+            <li>full name</li>
+            <li>email address (different from yours)</li>
+            <li>relationship to you (e.g. Mother, Father)</li>
+            <li>consent, which they give by ticking a box on the next step</li>
+          </ul>
+          <p className="mt-1 text-amber-800">Class 12, college students and working professionals can skip this.</p>
+        </aside>
+      )}
+
       {formError && (
         <p role="alert" className="mt-4 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
           {formError}

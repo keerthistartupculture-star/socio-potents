@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { trackEvent } from '@/services/analyticsService';
+import { AccountGuard } from '@/components/auth/AccountGuard';
 import { ReportView } from '@/components/report/ReportView';
 import { DotGridBackground, BlobAccent } from '@/components/marketing/BackgroundVectors';
 
@@ -35,6 +36,10 @@ export default async function ReportPage({ params }: { params: { id: string } })
     await trackEvent(userId, 'report_viewed', { report_id: report.id, assessment_id: report.assessmentId });
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return <ReportView report={report.reportJson as any} reportId={report.id} />;
+  return (
+    <AccountGuard ownerId={userId}>
+      {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+      <ReportView report={report.reportJson as any} reportId={report.id} />
+    </AccountGuard>
+  );
 }
