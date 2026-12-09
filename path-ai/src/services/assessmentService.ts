@@ -80,14 +80,23 @@ export function stripJudgingOpeners(message: string): string {
   return rest;
 }
 
-/** Enough AI-scored answers for a meaningful report: every trait read at least twice, and at
- * least two-thirds of the answers scored. Below that, traits drift to a meaningless 50. */
+// How many AI readings each trait should have before the chat stops and the review screen opens.
+export const READINGS_PER_TRAIT = 2;
+
+/**
+ * Whether the AI scored enough of the chat for a meaningful report. This only guards against the
+ * AI having been down: at least two-thirds of the answers scored, and no trait left with no
+ * reading at all (it would show a meaningless 50). It is deliberately looser than
+ * isReadyToSubmit — once the review screen has opened, a trait the AI did read only once must
+ * not block the report, or the student is told "try again later" on every Submit, forever.
+ */
 export function hasEnoughScoredAnswers(scored: number, answered: number, coverage: Map<string, number>): boolean {
-  return [...coverage.values()].every((n) => n >= 2) && scored * 3 >= answered * 2;
+  return [...coverage.values()].every((n) => n >= 1) && scored * 3 >= answered * 2;
 }
 
+/** The chat stops once every trait has READINGS_PER_TRAIT readings, or at twice the minimum. */
 export function isReadyToSubmit(answeredCount: number, minRequired: number, coverage: Map<string, number>): boolean {
-  const allCovered = [...coverage.values()].every((n) => n >= 1);
+  const allCovered = [...coverage.values()].every((n) => n >= READINGS_PER_TRAIT);
   return (answeredCount >= minRequired && allCovered) || answeredCount >= minRequired * 2;
 }
 

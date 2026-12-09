@@ -38,13 +38,24 @@ function trimQuote(text: string, max = 140): string {
   return `${cut.slice(0, cut.lastIndexOf(' ') > 40 ? cut.lastIndexOf(' ') : max).replace(/[.,;:!?]+$/, '')}…`;
 }
 
+// "designing" and "designer" stem differently ("design" / "designer"); treat words as related when
+// one starts with the other and the shared part is a real word root (5+ letters).
+function sharesRoot(word: string, careerWords: Set<string>): boolean {
+  if (careerWords.has(word)) return true;
+  for (const c of careerWords) {
+    const [a, b] = word.length <= c.length ? [word, c] : [c, word];
+    if (a.length >= 5 && b.startsWith(a)) return true;
+  }
+  return false;
+}
+
 /** The sentence of an answer that shares the most words with the career, trimmed for quoting. */
 function bestSentence(answer: string, careerWords: Set<string>): { text: string; hits: number } {
   const sentences = answer.split(/(?<=[.!?])\s+|\n+/).filter((s) => s.trim());
   let best = { text: sentences[0] ?? answer, hits: 0 };
   for (const s of sentences) {
     let hits = 0;
-    for (const w of contentWords(s)) if (careerWords.has(w)) hits++;
+    for (const w of contentWords(s)) if (sharesRoot(w, careerWords)) hits++;
     if (hits > best.hits) best = { text: s, hits };
   }
   return best;

@@ -208,6 +208,12 @@ function readAbout(reads: TraitRead[], topic: RegExp, otherwise: string): string
   return hit ? `${hit.analysis.charAt(0).toUpperCase()}${hit.analysis.slice(1)}.` : otherwise;
 }
 
+/** AI-written lines sometimes start in lowercase ("offer to build…"); show them as sentences. */
+function sentence(text: string): string {
+  const t = text.trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 export function traitReads(
   framework: 'BIG_FIVE' | 'MBTI',
   score: { bigFive: unknown; mbtiType: string | null }
@@ -381,21 +387,28 @@ export async function generateReport(assessmentId: string) {
     const ai = narrative.recommendation_link;
     const aiQuote = ai ? verifiedQuote(answers, ai.answer_number, ai.said) : null;
     if (aiQuote && ai?.connection.trim()) {
-      answerLink = { career: top.career.title, said: aiQuote, connection: ai.connection.trim() };
+      answerLink = { career: top.career.title, said: aiQuote, connection: sentence(ai.connection) };
     } else {
-      const picked = pickAnswerForCareer(answers, {
-        title: top.career.title,
-        category: top.career.category.name,
-        skills: top.career.skillsRequired,
-        description: top.career.description,
-      });
-      if (picked) answerLink = { career: top.career.title, said: picked.said, connection: fallbackConnection(studentFirstName, top.career.title) };
+      // Without the AI: use the highest-ranked suggestion that one of the answers actually talks
+      // about, so the report still points back to the student's own words whenever it honestly can.
+      for (const rec of recommendations) {
+        const picked = pickAnswerForCareer(answers, {
+          title: rec.career.title,
+          category: rec.career.category.name,
+          skills: rec.career.skillsRequired,
+          description: rec.career.description,
+        });
+        if (picked) {
+          answerLink = { career: rec.career.title, said: picked.said, connection: fallbackConnection(studentFirstName, rec.career.title) };
+          break;
+        }
+      }
     }
   }
   const aiWeek = narrative.this_week;
   const thisWeek: ThisWeek | null = top
     ? aiWeek?.action.trim() && aiWeek.example.trim()
-      ? { action: aiWeek.action.trim(), example: aiWeek.example.trim() }
+      ? { action: sentence(aiWeek.action), example: sentence(aiWeek.example) }
       : fallbackThisWeek(audience, studentFirstName, top.career.title, top.career.category.name)
     : null;
 
