@@ -8,8 +8,12 @@ describe('isReadyToSubmit', () => {
     expect(isReadyToSubmit(10, 15, coverage([2, 2, 2, 2, 2]))).toBe(false);
   });
 
-  it('is ready at the minimum once every dimension has at least one answer', () => {
-    expect(isReadyToSubmit(15, 15, coverage([3, 3, 3, 3, 3]))).toBe(true);
+  it('is ready at the minimum once every dimension has at least two readings', () => {
+    expect(isReadyToSubmit(15, 15, coverage([3, 3, 3, 3, 2]))).toBe(true);
+  });
+
+  it('keeps asking while a dimension has only one reading (seen in QA: review opened, Submit refused)', () => {
+    expect(isReadyToSubmit(15, 15, coverage([1, 6, 4, 2, 2]))).toBe(false);
   });
 
   it('keeps asking past the minimum while a dimension is still uncovered', () => {
@@ -30,8 +34,20 @@ describe('hasEnoughScoredAnswers', () => {
     expect(hasEnoughScoredAnswers(0, 30, coverage([0, 0, 0, 0, 0]))).toBe(false);
   });
 
-  it('holds the report back while a trait has fewer than two scored answers', () => {
-    expect(hasEnoughScoredAnswers(12, 15, coverage([4, 4, 2, 1, 1]))).toBe(false);
+  it('holds the report back while a trait has no scored answer at all', () => {
+    expect(hasEnoughScoredAnswers(12, 15, coverage([4, 4, 2, 1, 0]))).toBe(false);
+  });
+
+  it('builds the report when a trait was read only once but the AI scored the chat', () => {
+    // QA run 9 Dec: 15 of 15 scored, openness read once; Submit was refused on every try.
+    expect(hasEnoughScoredAnswers(15, 15, coverage([1, 6, 4, 2, 2]))).toBe(true);
+  });
+
+  it('never refuses a report that the review screen allowed when the AI scored the chat', () => {
+    for (const c of [[2, 2, 2, 2, 2], [5, 3, 2, 2, 3], [2, 2, 2, 2]]) {
+      const cov = coverage(c);
+      if (isReadyToSubmit(15, 15, cov)) expect(hasEnoughScoredAnswers(15, 15, cov)).toBe(true);
+    }
   });
 
   it('holds the report back when fewer than two-thirds of the answers were scored', () => {

@@ -15,6 +15,10 @@ describe('linking a suggestion to what the person said', () => {
     expect(pick?.said).toMatch(/designing the slides/);
   });
 
+  it('matches related word forms, like "designing" and "Designer"', () => {
+    expect(pickAnswerForCareer(answers, { title: 'UX Designer' })?.order).toBe(2);
+  });
+
   it('never quotes a sensitive answer, and says nothing when no answer fits', () => {
     expect(pickAnswerForCareer([answers[2]], { title: 'Graphic Designer' })).toBeNull();
     expect(pickAnswerForCareer(answers, { title: 'Chartered Accountant', category: 'Finance' })).toBeNull();
