@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { logger } from '@/lib/logger';
 import { generateStructuredJson, isGeminiConfigured } from '@/services/geminiService';
 import { buildCareerRecommendationPrompt } from '@/config/prompts/taskPrompts';
+import { isPilotAssessment } from '@/lib/assessmentMode';
+import { pickStartingOptions } from '@/lib/pilot/scoringRules';
+import { scorePilotAssessment } from '@/services/pilotAssessmentService';
 
 // Career matching engine (spec §9). The deterministic structural score both picks AND ranks the
 // suggestions, and is the only source of matchScore. Gemini may only write the explanation for a
@@ -130,6 +133,7 @@ const recSchema = z.object({
 
 export async function generateCareerRecommendations(assessmentId: string) {
   const assessment = await prisma.assessment.findUniqueOrThrow({ where: { id: assessmentId }, include: { user: true } });
+  if (isPilotAssessment(assessment)) return generatePilotRecommendations(assessmentId, assessment.framework);
 
   const [personalityScore, careers, profile] = await Promise.all([
     prisma.personalityScore.findUnique({ where: { assessmentId } }),
@@ -244,4 +248,46 @@ export async function generateCareerRecommendations(assessmentId: string) {
   );
 
   return created;
+}
+
+/**
+ * Pilot attempts: the starting options picked by the versioned rules from the activities the
+ * student chose (see lib/pilot/scoringRules). No AI call and no similarity score: matchScore holds
+ * the number of chosen activities behind the option, and rank is display order only — tied
+ * options carry standing 'equal' in reasoning and are never presented as ranked.
+ */
+async function generatePilotRecommendations(assessmentId: string, framework: 'BIG_FIVE' | 'MBTI') {
+  const score = await scorePilotAssessment({ id: assessmentId, framework });
+  const { options } = pickStartingOptions(score);
+  const careers = await prisma.career.findMany({ where: { title: { in: options.map((o) => o.rule.careerTitle) } } });
+  const idByTitle = new Map(careers.map((c) => [c.title, c.id]));
+
+  await prisma.careerRecommendation.deleteMany({ where: { assessmentId } });
+  const linked = options.filter((o) => {
+    if (idByTitle.has(o.rule.careerTitle)) return true;
+    logger.warn('Pilot starting option has no matching career row; not linked', { careerTitle: o.rule.careerTitle });
+    return false;
+  });
+  return Promise.all(
+    linked.map((o, index) =>
+      prisma.careerRecommendation.create({
+        data: {
+          assessmentId,
+          careerId: idByTitle.get(o.rule.careerTitle)!,
+          matchScore: o.evidence.length,
+          reasoning: {
+            basis: o.basis,
+            standing: o.standing,
+            evidence: o.evidence.map((e) => ({ questionId: e.questionId, optionId: e.optionId, label: e.label })),
+            preferenceSupported: o.preferenceSupported,
+            rulesVersion: score.rulesVersion,
+          },
+          strengths: [],
+          skillGaps: [],
+          rank: index + 1,
+        },
+        include: { career: { include: { category: true } } },
+      })
+    )
+  );
 }

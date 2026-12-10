@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { startOrResumeAssessment } from '@/services/assessmentService';
+import { modeOfAttemptToStart, startOrResumeAssessment } from '@/services/assessmentService';
 import { isGeminiConfigured } from '@/services/geminiService';
 import { rateLimit, clientKeyFromRequest } from '@/lib/rateLimit';
 import { logger } from '@/lib/logger';
@@ -27,9 +27,11 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const isDemo = Boolean(body?.isDemo);
 
-  // Without an AI key every answer would go unscored and the report would be meaningless, so
+  // AI mode: without an AI key every answer would go unscored and the report would be meaningless, so
   // refuse up front instead of letting a student spend ten minutes on an assessment.
-  if (!isDemo && !isGeminiConfigured()) {
+  // Pilot attempts make no AI call, so they need no key. The check is on the attempt that will
+  // actually be used — an open AI-mode attempt being resumed still needs the key.
+  if (!isDemo && !isGeminiConfigured() && (await modeOfAttemptToStart(userId, user.educationLevel, isDemo)) === 'ai') {
     logger.error('Assessment start refused: GEMINI_API_KEY is not set on the server', { userId });
     return NextResponse.json(
       { error: "The assessment isn't available right now because the AI service isn't set up. Please try again later." },

@@ -20,11 +20,32 @@ interface Turn {
   order: number;
   question: string;
   answer: string;
+  /** false for answers chosen from a list: they are scored from the choices, so not text-editable. */
+  editable?: boolean;
+  /** Set for answers chosen from a list: changed on review by re-picking, never by editing text. */
+  choice?: { questionId: string; options: { id: string; label: string }[]; maxChoices: number; selected: string[] };
+}
+
+// A question as the server sends it. Pilot questions carry fixed options (pick one, or up to
+// maxChoices) and may allow a short note in the student's own words, which is never scored.
+// Conversation questions have no options and take a typed answer.
+interface QuestionView {
+  id?: string;
+  text: string;
+  options?: { id: string; label: string }[];
+  maxChoices?: number;
+  noteAllowed?: boolean;
 }
 
 // loading: reading the saved attempt · asking: waiting for an answer · sending: answer in flight
-// review: enough answers — user checks them and presses Submit · completing: report being built
-type Phase = 'loading' | 'asking' | 'sending' | 'review' | 'completing' | 'load-error';
+// saved: answer confirmed, next question on its way · review: enough answers — user checks them
+// and presses Submit · completing: report being built
+type Phase = 'loading' | 'asking' | 'sending' | 'saved' | 'review' | 'completing' | 'load-error';
+
+/** Shown after the server confirms a save, while the next question is on its way. */
+export const SAVED_MESSAGE = 'Answer saved. Loading next question…';
+/** Kept above the next question once it is on screen, until the next answer is sent. */
+export const SAVED_SHORT_MESSAGE = 'Answer saved.';
 
 // Every answer is saved on the server the moment it is sent. The only thing that can be lost
 // is text typed but not yet sent, so that draft is mirrored to this browser's storage and put
@@ -54,23 +75,37 @@ function ReviewAnswer({
   turn: Turn;
   disabled: boolean;
   onEditing: (order: number, editing: boolean) => void;
-  onSaved: (order: number, answer: string) => void;
+  onSaved: (order: number, answer: string, selected?: string[]) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(turn.answer);
+  const [picked, setPicked] = useState<string[]>(turn.choice?.selected ?? []);
+  const choice = turn.choice;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function open(next: boolean) {
     setEditing(next);
     setError(null);
-    if (next) setValue(turn.answer);
+    if (next) {
+      setValue(turn.answer);
+      setPicked(turn.choice?.selected ?? []);
+    }
     onEditing(turn.order, next);
   }
 
+  function togglePick(id: string) {
+    if (!choice) return;
+    setPicked((cur) => {
+      if (cur.includes(id)) return cur.filter((x) => x !== id);
+      if (choice.maxChoices === 1) return [id];
+      return cur.length >= choice.maxChoices ? cur : [...cur, id];
+    });
+  }
+
   async function save() {
-    if (!value.trim()) {
-      setError('Please type an answer before saving.');
+    if (choice ? picked.length === 0 : !value.trim()) {
+      setError(choice ? 'Please choose an answer before saving.' : 'Please type an answer before saving.');
       return;
     }
     setSaving(true);
@@ -79,7 +114,7 @@ function ReviewAnswer({
       const res = await fetch(`${BASE_PATH}/api/assessment/${assessmentId}/answer`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ order: turn.order, responseText: value }),
+        body: JSON.stringify(choice ? { order: turn.order, optionIds: picked } : { order: turn.order, responseText: value }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -87,7 +122,7 @@ function ReviewAnswer({
         setError(data.error ?? 'Your change was not saved. Please try again.');
         return;
       }
-      onSaved(turn.order, data.answer ?? value.trim());
+      onSaved(turn.order, data.answer ?? value.trim(), choice ? (data.selected ?? picked) : undefined);
       open(false);
     } catch {
       setError('Network error — your change was not saved. Please try again.');
@@ -107,7 +142,32 @@ function ReviewAnswer({
           <label htmlFor={`edit-answer-${turn.order}`} className="sr-only">
             Edit your answer to question {turn.order}
           </label>
-          <Textarea id={`edit-answer-${turn.order}`} value={value} onChange={(e) => setValue(e.target.value)} rows={3} maxLength={5000} disabled={saving} autoFocus />
+          {choice ? (
+            <fieldset className="space-y-1.5" disabled={saving}>
+              <legend className="text-xs text-muted-foreground">
+                {choice.maxChoices > 1 ? `Choose up to ${choice.maxChoices}` : 'Choose one'}
+              </legend>
+              {choice.options.map((o) => {
+                const on = picked.includes(o.id);
+                const multi = choice.maxChoices > 1;
+                return (
+                  <label key={o.id} className={`flex cursor-pointer items-start gap-2 rounded-md border p-2 ${on ? 'border-primary bg-primary/5' : 'border-border'}`}>
+                    <input
+                      type={multi ? 'checkbox' : 'radio'}
+                      name={`edit-q-${turn.order}`}
+                      className="mt-0.5"
+                      checked={on}
+                      disabled={!on && multi && picked.length >= choice.maxChoices}
+                      onChange={() => togglePick(o.id)}
+                    />
+                    <span>{o.label}</span>
+                  </label>
+                );
+              })}
+            </fieldset>
+          ) : (
+            <Textarea id={`edit-answer-${turn.order}`} value={value} onChange={(e) => setValue(e.target.value)} rows={3} maxLength={5000} disabled={saving} autoFocus />
+          )}
           {error && (
             <p role="alert" className="text-xs text-destructive">
               {error}
@@ -125,9 +185,11 @@ function ReviewAnswer({
       ) : (
         <div className="mt-1.5 flex items-start justify-between gap-3">
           <p className="whitespace-pre-wrap">{turn.answer}</p>
-          <Button size="sm" variant="ghost" onClick={() => open(true)} disabled={disabled} aria-label={`Edit your answer to question ${turn.order}`}>
-            <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
-          </Button>
+          {(turn.editable !== false || choice) && (
+            <Button size="sm" variant="ghost" onClick={() => open(true)} disabled={disabled} aria-label={`Edit your answer to question ${turn.order}`}>
+              <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
+            </Button>
+          )}
         </div>
       )}
     </li>
@@ -146,8 +208,11 @@ function writeDraft(assessmentId: string, question: string, text: string) {
 export function AssessmentSessionClient({ assessmentId }: { assessmentId: string; framework: 'BIG_FIVE' | 'MBTI' }) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>('loading');
+  // The save confirmation never delays the next question: it is shown alongside it.
+  const [savedNotice, setSavedNotice] = useState(false);
   const [history, setHistory] = useState<Turn[]>([]);
-  const [question, setQuestion] = useState<string | null>(null);
+  const [question, setQuestion] = useState<QuestionView | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
   const [minRequired, setMinRequired] = useState(15);
   const [textValue, setTextValue] = useState('');
   const [sendError, setSendError] = useState<string | null>(null);
@@ -184,12 +249,14 @@ export function AssessmentSessionClient({ assessmentId }: { assessmentId: string
   }, [history, question, phase]);
 
   const showQuestion = useCallback(
-    (text: string) => {
-      setQuestion(text);
-      setTextValue(readDraft(assessmentId, text));
+    (q: QuestionView) => {
+      setQuestion(q);
+      setSelected([]);
+      setTextValue(readDraft(assessmentId, q.text));
       setPhase('asking');
       answerStartRef.current = Date.now();
-      setTimeout(() => textareaRef.current?.focus(), 0);
+      // Choice questions start on the options; only typed answers jump to the text box.
+      if (!q.options?.length) setTimeout(() => textareaRef.current?.focus(), 0);
     },
     [assessmentId]
   );
@@ -217,10 +284,11 @@ export function AssessmentSessionClient({ assessmentId }: { assessmentId: string
         setQuestion(null);
         setPhase('review');
       } else {
-        showQuestion(data.question.text);
+        showQuestion(data.question);
       }
     } catch {
       setLoadError('We could not load your assessment. Your saved answers are safe — please check your connection and try again.');
+      setSavedNotice(false);
       setPhase('load-error');
     }
   }, [assessmentId, router, showQuestion]);
@@ -233,23 +301,45 @@ export function AssessmentSessionClient({ assessmentId }: { assessmentId: string
     void loadState();
   }, [loadState]);
 
+  const isChoice = Boolean(question?.options?.length);
+  const canSend = isChoice ? selected.length > 0 : Boolean(textValue.trim());
+
+  function toggleOption(id: string) {
+    if (!question) return;
+    const max = question.maxChoices ?? 1;
+    setSelected((cur) => {
+      if (cur.includes(id)) return cur.filter((x) => x !== id);
+      if (max === 1) return [id];
+      return cur.length >= max ? cur : [...cur, id];
+    });
+  }
+
   async function sendAnswer() {
-    const answer = textValue.trim();
-    if (busyRef.current || phase !== 'asking' || !question || !answer) return;
+    const typed = textValue.trim();
+    if (busyRef.current || phase !== 'asking' || !question || !canSend) return;
     busyRef.current = true;
     setPhase('sending');
+    setSavedNotice(false);
     setSendError(null);
+    const durationMs = Date.now() - answerStartRef.current;
+    const answer = isChoice
+      ? [
+          (question.options ?? []).filter((o) => selected.includes(o.id)).map((o) => o.label).join('; '),
+          typed ? `(Added: ${typed})` : '',
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : typed;
 
     try {
       const res = await fetch(`${BASE_PATH}/api/assessment/${assessmentId}/respond`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          questionText: question,
-          responseText: answer,
-          inputMethod: 'TEXT',
-          durationMs: Date.now() - answerStartRef.current,
-        }),
+        body: JSON.stringify(
+          isChoice
+            ? { questionId: question.id, optionIds: selected, note: typed || null, durationMs }
+            : { questionText: question.text, responseText: typed, inputMethod: 'TEXT', durationMs }
+        ),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -260,15 +350,33 @@ export function AssessmentSessionClient({ assessmentId }: { assessmentId: string
         return;
       }
 
-      writeDraft(assessmentId, question, '');
-      setHistory((h) => [...h, { order: data.answeredCount || h.length + 1, question, answer }]);
+      writeDraft(assessmentId, question.text, '');
+      setHistory((h) => [
+        ...h,
+        {
+          order: data.answeredCount || h.length + 1,
+          question: question.text,
+          answer,
+          editable: !isChoice,
+          choice:
+            isChoice && question.id && question.options
+              ? { questionId: question.id, options: question.options, maxChoices: question.maxChoices ?? 1, selected }
+              : undefined,
+        },
+      ]);
       setTextValue('');
+      setSelected([]);
 
       if (data.done) {
         setQuestion(null);
         setPhase('review');
-      } else if (data.followUp) {
-        showQuestion(data.followUp.text);
+        return;
+      }
+      setQuestion(null);
+      setPhase('saved');
+      setSavedNotice(true);
+      if (data.followUp) {
+        showQuestion(data.followUp);
       } else {
         await loadState();
       }
@@ -308,7 +416,7 @@ export function AssessmentSessionClient({ assessmentId }: { assessmentId: string
   }
 
   async function saveAndExit() {
-    if (question) writeDraft(assessmentId, question, textValue);
+    if (question) writeDraft(assessmentId, question.text, textValue);
     await fetch(`${BASE_PATH}/api/assessment/${assessmentId}/pause`, { method: 'POST' }).catch(() => undefined);
     router.push('/dashboard');
   }
@@ -322,7 +430,9 @@ export function AssessmentSessionClient({ assessmentId }: { assessmentId: string
           <p className="font-medium">
             {phase === 'review' || phase === 'completing'
               ? `All ${answeredCount} answers saved`
-              : `Question ${questionNumber} · at least ${minRequired} in total`}
+              : isChoice
+                ? `Question ${questionNumber} of ${minRequired}`
+                : `Question ${questionNumber} · at least ${minRequired} in total`}
           </p>
           <p className="text-xs text-muted-foreground">Attempt ID: {assessmentId.slice(-8)}</p>
         </div>
@@ -355,7 +465,11 @@ export function AssessmentSessionClient({ assessmentId }: { assessmentId: string
                 onEditing={(order, editing) =>
                   setEditingOrders((list) => (editing ? [...list.filter((o) => o !== order), order] : list.filter((o) => o !== order)))
                 }
-                onSaved={(order, answer) => setHistory((h) => h.map((x) => (x.order === order ? { ...x, answer } : x)))}
+                onSaved={(order, answer, selected) =>
+                  setHistory((h) =>
+                    h.map((x) => (x.order === order ? { ...x, answer, choice: x.choice && selected ? { ...x.choice, selected } : x.choice } : x))
+                  )
+                }
               />
             ))}
           </ol>
@@ -392,9 +506,14 @@ export function AssessmentSessionClient({ assessmentId }: { assessmentId: string
                 <ChatBubble role="user" text={t.answer} />
               </div>
             ))}
-            {question && <ChatBubble role="ai" text={question} />}
-            {phase === 'sending' && <ChatBubble role="user" text={textValue} pending />}
-            {phase === 'loading' && <p className="text-sm text-muted-foreground">Loading your conversation…</p>}
+            {savedNotice && (
+              <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden /> {question ? SAVED_SHORT_MESSAGE : SAVED_MESSAGE}
+              </p>
+            )}
+            {question && <ChatBubble role="ai" text={question.text} />}
+            {phase === 'sending' && !isChoice && <ChatBubble role="user" text={textValue} pending />}
+            {phase === 'loading' && !savedNotice && <p className="text-sm text-muted-foreground">Loading your conversation…</p>}
           </div>
 
           {phase === 'load-error' ? (
@@ -410,18 +529,53 @@ export function AssessmentSessionClient({ assessmentId }: { assessmentId: string
                 void sendAnswer();
               }}
             >
-              <label htmlFor="answer" className="sr-only">Your answer to question {questionNumber}</label>
+              {isChoice && question?.options && (
+                <fieldset className="space-y-2" disabled={phase !== 'asking'}>
+                  <legend className="mb-1 text-sm font-medium">
+                    {(question.maxChoices ?? 1) > 1 ? `Choose up to ${question.maxChoices}` : 'Choose one'}
+                  </legend>
+                  {question.options.map((o) => {
+                    const on = selected.includes(o.id);
+                    const multi = (question.maxChoices ?? 1) > 1;
+                    return (
+                      <label
+                        key={o.id}
+                        className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm ${
+                          on ? 'border-primary bg-primary/5' : 'border-border'
+                        }`}
+                      >
+                        <input
+                          type={multi ? 'checkbox' : 'radio'}
+                          name={`q-${question.id}`}
+                          className="mt-0.5"
+                          checked={on}
+                          disabled={!on && multi && selected.length >= (question.maxChoices ?? 1)}
+                          onChange={() => toggleOption(o.id)}
+                        />
+                        <span>{o.label}</span>
+                      </label>
+                    );
+                  })}
+                </fieldset>
+              )}
+              {(!isChoice || question?.noteAllowed) && (
+              <>
+              <label htmlFor="answer" className={isChoice ? 'block pt-1 text-xs text-muted-foreground' : 'sr-only'}>
+                {isChoice
+                  ? 'Want to add anything in your own words? (optional — it is kept for your counsellor and does not change your results)'
+                  : `Your answer to question ${questionNumber}`}
+              </label>
               <Textarea
                 id="answer"
                 ref={textareaRef}
-                rows={3}
-                placeholder="Type your answer…"
+                rows={isChoice ? 2 : 3}
+                placeholder={isChoice ? 'Optional' : 'Type your answer…'}
                 value={phase === 'sending' ? '' : textValue}
                 aria-invalid={sendError ? true : undefined}
                 aria-describedby={sendError ? 'send-error' : undefined}
                 onChange={(e) => {
                   setTextValue(e.target.value);
-                  if (question) writeDraft(assessmentId, question, e.target.value);
+                  if (question) writeDraft(assessmentId, question.text, e.target.value);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
@@ -431,6 +585,8 @@ export function AssessmentSessionClient({ assessmentId }: { assessmentId: string
                 }}
                 disabled={phase !== 'asking'}
               />
+              </>
+              )}
               {sendError && (
                 <p id="send-error" role="alert" className="text-sm text-destructive">{sendError}</p>
               )}
@@ -438,7 +594,7 @@ export function AssessmentSessionClient({ assessmentId }: { assessmentId: string
                 <Button type="button" variant="ghost" size="sm" onClick={saveAndExit}>
                   <LogOut className="h-4 w-4" aria-hidden /> Save &amp; exit
                 </Button>
-                <Button type="submit" size="sm" disabled={phase !== 'asking' || !textValue.trim()}>
+                <Button type="submit" size="sm" disabled={phase !== 'asking' || !canSend}>
                   <Send className="h-4 w-4" aria-hidden /> {phase === 'sending' ? 'Saving…' : sendError ? 'Send again' : 'Send'}
                 </Button>
               </div>

@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import type { Prisma } from '@prisma/client';
+import { isPilotAssessment } from '@/lib/assessmentMode';
 import { BIG_FIVE_DIMENSIONS, MBTI_DIMENSION_PAIRS, type BigFiveDimension, type MbtiDimensionKey } from '@/config/frameworks';
 
 // The scoring engine (spec §7). Gemini (geminiService/assessmentService) only ever extracts
@@ -112,6 +113,14 @@ export async function computeAndPersistPersonalityScore(assessmentId: string) {
     include: { responses: { include: { question: true } } },
   });
 
+  // Pilot attempts are scored from the stored choices by the versioned rules, never from stored
+  // signals or notes — so re-scoring the same answers always gives the same result.
+  if (isPilotAssessment(assessment)) {
+    const { scorePilotAssessment } = await import('@/services/pilotAssessmentService');
+    const pilot = await scorePilotAssessment(assessment);
+    return persistScore(assessmentId, pilot.personality);
+  }
+
   const signals: SignalInput[] = assessment.responses.flatMap((r) => {
     const raw = (r.dimensionSignals as Record<string, number>) ?? {};
     const weight = r.question?.weight ?? 1;
@@ -123,8 +132,20 @@ export async function computeAndPersistPersonalityScore(assessmentId: string) {
     }));
   });
 
-  if (assessment.framework === 'BIG_FIVE') {
-    const result = scoreBigFive(signals);
+  return persistScore(
+    assessmentId,
+    assessment.framework === 'BIG_FIVE'
+      ? { framework: 'BIG_FIVE', result: scoreBigFive(signals) }
+      : { framework: 'MBTI', result: scoreMbti(signals) }
+  );
+}
+
+async function persistScore(
+  assessmentId: string,
+  scored: { framework: 'BIG_FIVE'; result: BigFiveResult } | { framework: 'MBTI'; result: MbtiResult }
+) {
+  if (scored.framework === 'BIG_FIVE') {
+    const { result } = scored;
     const saved = await prisma.personalityScore.upsert({
       where: { assessmentId },
       create: {
@@ -139,7 +160,7 @@ export async function computeAndPersistPersonalityScore(assessmentId: string) {
     return { framework: 'BIG_FIVE' as const, result, saved };
   }
 
-  const result = scoreMbti(signals);
+  const { result } = scored;
   const saved = await prisma.personalityScore.upsert({
     where: { assessmentId },
     create: {

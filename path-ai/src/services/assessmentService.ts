@@ -15,6 +15,8 @@ import { generateCareerRecommendations } from '@/services/careerRecommendationSe
 import { generateReport } from '@/services/reportService';
 import { trackEvent } from '@/services/analyticsService';
 import { isNearDuplicate } from '@/lib/textSimilarity';
+import { assessmentModeForNewAttempt, isPilotAssessment, PILOT_ATTEMPT_VERSIONS, type AssessmentMode } from '@/lib/assessmentMode';
+import { editPilotChoice, getNextPilotQuestion, pilotReadyToSubmit, submitPilotResponse } from '@/services/pilotAssessmentService';
 import { Prisma } from '@prisma/client';
 import type { Assessment, AssessmentFramework, EducationLevel, InputMethod, QuestionResponse } from '@prisma/client';
 
@@ -128,7 +130,7 @@ const FALLBACK_QUESTIONS: Record<string, string[]> = {
     'Would you rather visit a place you love again or somewhere totally new?',
   ],
   CONSCIENTIOUSNESS: [
-    'When you have homework and something fun to do, which usually comes first?',
+    'In a club or sports team, how do you make sure the jobs you said you would do actually get done?',
     'How do you keep track of things you need to remember?',
     'What do you do when a task turns out harder than you expected?',
   ],
@@ -165,7 +167,7 @@ const FALLBACK_QUESTIONS: Record<string, string[]> = {
   J_P: [
     'Do you like to plan your week ahead or decide as you go?',
     'How do you feel when plans change at the last minute?',
-    'Do you finish work early or closer to the deadline?',
+    'When your class team starts a new project, do you like to agree the steps first or start and work it out as you go?',
   ],
 };
 
@@ -191,6 +193,18 @@ export function startOrResumeAssessment(userId: string, educationLevel: Educatio
   return job;
 }
 
+/** The mode of the attempt that startOrResumeAssessment would use: the open attempt's own mode
+ * if there is one (it is resumed), otherwise the mode a new attempt at this level gets. */
+export async function modeOfAttemptToStart(userId: string, educationLevel: EducationLevel, isDemo = false): Promise<AssessmentMode> {
+  const open = await prisma.assessment.findFirst({
+    where: { userId, isDemo, status: { in: ['IN_PROGRESS', 'PAUSED', 'NOT_STARTED'] }, deletedAt: null },
+    orderBy: { createdAt: 'desc' },
+    select: { questionBankVersion: true },
+  });
+  if (open) return isPilotAssessment(open) ? 'pilot' : 'ai';
+  return assessmentModeForNewAttempt(educationLevel);
+}
+
 export async function startAssessment(userId: string, educationLevel: EducationLevel, isDemo = false) {
   const framework = frameworkForEducation(educationLevel);
 
@@ -202,7 +216,9 @@ export async function startAssessment(userId: string, educationLevel: EducationL
       status: 'IN_PROGRESS',
       startedAt: new Date(),
       isDemo,
-      ...APP_VERSION,
+      // Pilot mode (default for Class 10/12) never calls an AI provider; the versions record which
+      // bank and scoring rules this attempt is held to.
+      ...(assessmentModeForNewAttempt(educationLevel) === 'pilot' ? PILOT_ATTEMPT_VERSIONS : APP_VERSION),
       session: { create: { conversationState: {} } },
       progress: { create: { registeredAt: new Date(), startedAt: new Date() } },
     },
@@ -293,6 +309,7 @@ export async function getNextQuestion(assessmentId: string) {
   });
 
   if (assessment.status === 'COMPLETED') return { done: true as const };
+  if (isPilotAssessment(assessment)) return getNextPilotQuestion(assessment);
 
   const minRequired = MIN_QUESTIONS_BY_FRAMEWORK[assessment.framework];
   const history = await transcriptFor(assessmentId);
@@ -429,6 +446,9 @@ export async function submitResponse(params: {
 
   if (assessment.status === 'COMPLETED') {
     throw new AssessmentStateError('This assessment has already been submitted.');
+  }
+  if (isPilotAssessment(assessment)) {
+    throw new AssessmentStateError('Please choose one of the answers shown for this question.');
   }
 
   const dims = dimensionsFor(assessment.framework);
@@ -623,6 +643,24 @@ export async function submitResponse(params: {
   return { response, followUp: { id: nextDimension, text: nextMessage }, done: false as const };
 }
 
+/** Saves a structured (pilot) answer: chosen option ids plus an optional note that is never scored. */
+export async function submitChoiceResponse(params: {
+  assessmentId: string;
+  questionId: string;
+  optionIds: string[];
+  note?: string | null;
+  durationMs?: number;
+}) {
+  const assessment = await prisma.assessment.findUniqueOrThrow({ where: { id: params.assessmentId } });
+  if (assessment.status === 'COMPLETED') {
+    throw new AssessmentStateError('This assessment has already been submitted.');
+  }
+  if (!isPilotAssessment(assessment)) {
+    throw new AssessmentStateError('This assessment is a conversation. Please type your answer.');
+  }
+  return submitPilotResponse({ assessment, ...params });
+}
+
 /** Raised for requests that don't fit the attempt's current state (answering a submitted
  * attempt, submitting before enough answers). Routes turn it into a 409 with this message. */
 export class AssessmentStateError extends Error {}
@@ -706,12 +744,27 @@ export async function editAnswer(assessmentId: string, order: number, responseTe
   }
   const existing = await prisma.questionResponse.findUnique({ where: { assessmentId_order: { assessmentId, order } } });
   if (!existing) throw new AssessmentStateError('That answer could not be found. Please refresh the page.');
+  // A fixed-choice answer is scored from its stored choices; editing its text would change nothing
+  // the rules read, so it is refused. Re-picking the choices goes through editChoiceAnswer.
+  if (existing.bankItemId) {
+    throw new AssessmentStateError('Please change this answer by choosing from the list.');
+  }
   if (existing.responseText.trim() === responseText.trim()) return existing;
 
   return prisma.questionResponse.update({
     where: { id: existing.id },
     data: { responseText, dimensionSignals: {}, confidence: 0, aiReasoningSummary: null },
   });
+}
+
+/** Review screen, pilot attempts: re-pick the choices of an answer before submitting. */
+export async function editChoiceAnswer(assessmentId: string, order: number, optionIds: string[]) {
+  const assessment = await prisma.assessment.findUniqueOrThrow({ where: { id: assessmentId } });
+  if (assessment.status === 'COMPLETED') {
+    throw new AssessmentStateError('This assessment has already been submitted, so its answers can no longer be changed.');
+  }
+  if (!isPilotAssessment(assessment)) throw new AssessmentStateError('Please type your changed answer.');
+  return editPilotChoice(assessment, order, optionIds);
 }
 
 export async function rescoreUnscoredAnswers(assessmentId: string, framework: AssessmentFramework) {
@@ -758,24 +811,33 @@ async function runCompletion(assessmentId: string) {
     return { reportId: assessment.report.id, framework: assessment.framework };
   }
 
-  const minRequired = MIN_QUESTIONS_BY_FRAMEWORK[assessment.framework];
+  const pilot = isPilotAssessment(assessment);
   const answered = await prisma.questionResponse.count({ where: { assessmentId } });
-  const state = (assessment.session?.conversationState as ConversationState) ?? {};
-  const coverage = await computeDimensionCoverage(assessmentId, dimensionsFor(assessment.framework));
-  if (assessment.status !== 'COMPLETED' && !state.readyToSubmit && !isReadyToSubmit(answered, minRequired, coverage)) {
-    throw new AssessmentStateError(`Please answer at least ${minRequired} questions before submitting.`);
+  if (pilot) {
+    if (assessment.status !== 'COMPLETED' && !(await pilotReadyToSubmit(assessmentId))) {
+      throw new AssessmentStateError('Please answer every question before submitting.');
+    }
+  } else {
+    const minRequired = MIN_QUESTIONS_BY_FRAMEWORK[assessment.framework];
+    const state = (assessment.session?.conversationState as ConversationState) ?? {};
+    const coverage = await computeDimensionCoverage(assessmentId, dimensionsFor(assessment.framework));
+    if (assessment.status !== 'COMPLETED' && !state.readyToSubmit && !isReadyToSubmit(answered, minRequired, coverage)) {
+      throw new AssessmentStateError(`Please answer at least ${minRequired} questions before submitting.`);
+    }
   }
 
   const durationSeconds = assessment.startedAt
     ? Math.round((Date.now() - assessment.startedAt.getTime()) / 1000)
     : null;
 
-  if (!assessment.isDemo && isGeminiConfigured()) await rescoreUnscoredAnswers(assessmentId, assessment.framework);
+  // Pilot answers are scored by fixed rules from the stored choices: no AI re-scoring or
+  // "scored by the AI" check applies to them.
+  if (!pilot && !assessment.isDemo && isGeminiConfigured()) await rescoreUnscoredAnswers(assessmentId, assessment.framework);
 
   // If the AI was down for much of the chat and the rescore above couldn't make up for it, a
   // report now would show every trait at a flat 50 — looks finished, says nothing. Hold it back;
   // the answers stay saved and Submit can simply be pressed again once the AI is reachable.
-  if (!assessment.isDemo) {
+  if (!pilot && !assessment.isDemo) {
     const dims = dimensionsFor(assessment.framework);
     const scoredCoverage = await computeDimensionCoverage(assessmentId, dims);
     const scored = await prisma.questionResponse.count({ where: { assessmentId, confidence: { gt: 0 } } });

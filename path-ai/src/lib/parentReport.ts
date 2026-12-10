@@ -5,6 +5,8 @@
 //
 // Pure functions only — imported by both the client report page and the server PDF renderer.
 
+import { pilotStandingOf, STANDING_LABELS_EN } from './pilot/standing';
+
 export type Framework = 'BIG_FIVE' | 'MBTI';
 
 interface DimScore {
@@ -199,8 +201,20 @@ export function fitLabel(score: number): string {
   return score >= 80 ? 'Closer match' : score >= 65 ? 'Good overlap' : score >= 50 ? 'Some overlap' : 'Worth exploring';
 }
 
+/**
+ * Label for a stored career suggestion. Pilot suggestions carry no similarity score (their
+ * matchScore is only an evidence count), so they are labelled by their standing instead.
+ */
+export function recommendationLabel(matchScore: number, reasoning?: unknown): string {
+  const standing = pilotStandingOf(reasoning);
+  return standing ? STANDING_LABELS_EN[standing] : fitLabel(matchScore);
+}
+
 /** What the whole report rests on — shown near the top of the web report and the PDF. */
-export function reportBasis(name: string): string {
+export function reportBasis(name: string, method?: string): string {
+  if (method === 'PILOT_STRUCTURED') {
+    return `This report is based on ${name}'s choices in a short set of questions with fixed answers about school life. It describes preferences and interests ${name} reported about themselves. It did not test knowledge, skills or ability.`;
+  }
   return `This report is based on ${name}'s answers in a short conversation about how they usually think and act. It describes preferences and tendencies ${name} reported about themselves. It did not test knowledge, skills or ability.`;
 }
 
@@ -210,6 +224,14 @@ export const SUGGESTION_LIMITS: string[] = [
   'Interests and personality keep developing, especially during school and college.',
   'Marks, subject requirements, costs, location and job availability also matter, and are not covered here.',
   'Suggestions only come from the careers in our list, so good options may be missing.',
+];
+
+/** Shown with pilot starting options, on screen and in the PDF. */
+export const PILOT_SUGGESTION_LIMITS: string[] = [
+  'A starting option means the activities picked point towards that kind of work. It does not predict success, a job, admission or earnings.',
+  'Options marked "equally supported" were not separated by the answers, so they are not ranked.',
+  'Interests keep developing, especially during school. Trying the weekly action is a better test than this report.',
+  'Marks, subject requirements, costs, location and job availability also matter, and are not covered here.',
 ];
 
 /** Practical next steps for checking whether a suggestion is worth pursuing. */

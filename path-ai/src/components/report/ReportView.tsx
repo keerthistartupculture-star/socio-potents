@@ -36,10 +36,11 @@ import {
   everydayScales,
   exploreStepsFor,
   firstName,
-  fitLabel,
+  recommendationLabel,
   mbtiPlainGuide,
   MBTI_INTRO,
   normalizeAudience,
+  PILOT_SUGGESTION_LIMITS,
   plainList,
   plainStrengths,
   plainText,
@@ -52,6 +53,7 @@ import {
   type PersonalityProfileInput,
 } from '@/lib/parentReport';
 import type { AnswerLink, ThisWeek } from '@/lib/reportNextStep';
+import type { PilotOptionView, PilotReportSection } from '@/lib/pilot/reportTemplates';
 
 interface CareerMatch {
   careerId: string;
@@ -65,7 +67,7 @@ interface CareerMatch {
 }
 
 export interface ReportJson {
-  meta: { studentName: string; assessmentDate: string; assessmentType: 'BIG_FIVE' | 'MBTI'; educationLevel: string; assessmentId: string; audience?: 'PARENT' | 'STUDENT' | 'PROFESSIONAL' | 'SELF' };
+  meta: { studentName: string; assessmentDate: string; assessmentType: 'BIG_FIVE' | 'MBTI'; educationLevel: string; assessmentId: string; audience?: 'PARENT' | 'STUDENT' | 'PROFESSIONAL' | 'SELF'; method?: string };
   executiveSummary: string;
   personalityAnalysis?: string;
   personalityProfile: PersonalityProfileInput & { confidenceOverall: number; mbtiType?: string | null };
@@ -84,6 +86,8 @@ export interface ReportJson {
   answerLink?: AnswerLink | null;
   thisWeek?: ThisWeek | null;
   disclaimer: string;
+  /** Present on pilot reports: template-built starting options, planning sentence and notes. */
+  pilot?: PilotReportSection;
 }
 
 export const LEARNING_COLORS: Record<StudyApproach['key'], string> = {
@@ -121,6 +125,7 @@ export function ReportView({ report, reportId, pdfHref }: { report: ReportJson; 
   const studyHeadline = studyStartingPoint(approaches);
   const mbti = mbtiPlainGuide(report.personalityProfile);
   const you = audience === 'PARENT' ? name : 'you';
+  const pilot = report.pilot;
 
   return (
     <div className="relative overflow-hidden">
@@ -159,13 +164,22 @@ export function ReportView({ report, reportId, pdfHref }: { report: ReportJson; 
         <div className="mt-6 grid gap-3 sm:grid-cols-3">
           <GlanceTile icon={Sparkles} label="Came through most clearly" value={strengths[0]?.label ?? '—'} />
           <GlanceTile icon={BookOpen} label={copy.studyLabel} value={studyHeadline} />
-          <GlanceTile icon={Compass} label="Career area to explore first" value={areas[0]?.area ?? '—'} />
+          {pilot ? (
+            <GlanceTile icon={Compass} label="Starting options to explore" value={pilot.startingOptions.map((o) => o.title).join(' · ') || '—'} />
+          ) : (
+            <GlanceTile icon={Compass} label="Career area to explore first" value={areas[0]?.area ?? '—'} />
+          )}
         </div>
 
         <p className="mt-4 flex gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span>{reportBasis(name)}</span>
+          <span>{reportBasis(name, report.meta.method)}</span>
         </p>
+        {pilot?.languageFallbackNote && (
+          <p className="mt-2 rounded-lg border border-[#F5C400] bg-[#FFFBEA] p-3 text-xs" role="note">
+            {pilot.languageFallbackNote}
+          </p>
+        )}
 
         <Card className="mt-6">
           <CardHeader><CardTitle>{name} in a nutshell</CardTitle></CardHeader>
@@ -174,6 +188,7 @@ export function ReportView({ report, reportId, pdfHref }: { report: ReportJson; 
             {report.personalityAnalysis && (
               <p className="mt-3 text-sm text-muted-foreground">{plainText(report.personalityAnalysis)}</p>
             )}
+            {pilot && <p className="mt-3 text-sm">{pilot.planningSentence}</p>}
           </CardContent>
         </Card>
 
@@ -348,6 +363,10 @@ export function ReportView({ report, reportId, pdfHref }: { report: ReportJson; 
           </CardContent>
         </Card>
 
+        {pilot ? (
+          <PilotOptions pilot={pilot} name={name} exploreSteps={exploreStepsFor(audience)} />
+        ) : (
+          <>
         {/* Career map */}
         <Card className="mt-6">
           <CardHeader>
@@ -361,7 +380,7 @@ export function ReportView({ report, reportId, pdfHref }: { report: ReportJson; 
                 <div key={c.careerId} className="rounded-lg border border-border p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold">{c.title}</p>
-                    <span className="rounded-full bg-[#F5C400] px-2.5 py-0.5 text-xs font-bold text-[#0A0A0A]">{fitLabel(c.matchScore)}</span>
+                    <span className="rounded-full bg-[#F5C400] px-2.5 py-0.5 text-xs font-bold text-[#0A0A0A]">{recommendationLabel(c.matchScore, c.reasoning)}</span>
                   </div>
                   <p className="text-xs text-muted-foreground">{c.category}</p>
                   {c.reasoning?.whyItFits && <p className="mt-2 text-sm text-muted-foreground"><strong className="text-foreground">Why it was suggested:</strong> {plainText(c.reasoning.whyItFits)}</p>}
@@ -391,12 +410,17 @@ export function ReportView({ report, reportId, pdfHref }: { report: ReportJson; 
           </CardContent>
         </Card>
 
-        <Card className="mt-6">
-          <CardHeader><CardTitle>The journey ahead</CardTitle></CardHeader>
-          <CardContent>
-            <StepFlow steps={report.careerRoadmap.map((step) => ({ title: step }))} size="sm" />
-          </CardContent>
-        </Card>
+          </>
+        )}
+
+        {report.careerRoadmap.length > 0 && (
+          <Card className="mt-6">
+            <CardHeader><CardTitle>The journey ahead</CardTitle></CardHeader>
+            <CardContent>
+              <StepFlow steps={report.careerRoadmap.map((step) => ({ title: step }))} size="sm" />
+            </CardContent>
+          </Card>
+        )}
 
         {/* Parent tips */}
         {(report.parentTips?.length ?? 0) > 0 && (
@@ -417,6 +441,9 @@ export function ReportView({ report, reportId, pdfHref }: { report: ReportJson; 
           </Card>
         )}
 
+        {/* Pilot reports carry only template-grounded sections; these AI-narrative ones are left out. */}
+        {!pilot && (
+          <>
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
           <Card>
             <CardHeader><CardTitle className="flex items-center gap-2"><Sprout className="h-5 w-5" /> Where {name} can grow</CardTitle></CardHeader>
@@ -456,6 +483,9 @@ export function ReportView({ report, reportId, pdfHref }: { report: ReportJson; 
           <CardContent><p className="text-sm text-muted-foreground">{plainText(report.careerRisksConsiderations)}</p></CardContent>
         </Card>
 
+          </>
+        )}
+
         <p className="mt-8 rounded-lg bg-muted/50 p-4 text-center text-xs text-muted-foreground">{copy.disclaimer}</p>
       </div>
     </div>
@@ -473,5 +503,68 @@ function GlanceTile({ icon: Icon, label, value }: { icon: typeof Sparkles; label
         <p className="text-sm font-bold leading-snug">{value}</p>
       </div>
     </div>
+  );
+}
+
+const STANDING_STYLES: Record<PilotOptionView['standing'], string> = {
+  most: 'bg-[#F5C400] text-[#0A0A0A]',
+  equal: 'border border-[#0A0A0A] text-[#0A0A0A]',
+  also: 'border border-border text-muted-foreground',
+};
+
+function PilotOptions({ pilot, name, exploreSteps }: { pilot: PilotReportSection; name: string; exploreSteps: string[] }) {
+  return (
+    <Card className="mt-6">
+      <CardHeader>
+        <CardTitle>Starting options to explore</CardTitle>
+        <p className="text-xs text-muted-foreground">{pilot.basisNote}</p>
+      </CardHeader>
+      <CardContent>
+        {pilot.tieNote && <p className="mb-3 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">{pilot.tieNote}</p>}
+        <div className="space-y-3">
+          {pilot.startingOptions.map((o) => (
+            <div key={o.id} className="rounded-lg border border-border p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold">{o.title}</p>
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${STANDING_STYLES[o.standing]}`}>{o.standingLabel}</span>
+              </div>
+              <p className="text-xs text-muted-foreground">{o.category}</p>
+              {o.interestReason && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  <strong className="text-foreground">From the activities {name} chose:</strong> {o.interestReason}
+                </p>
+              )}
+              {o.preferenceReason && (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  <strong className="text-foreground">From everyday preferences:</strong> {o.preferenceReason}
+                </p>
+              )}
+              <p className="mt-2 rounded-md bg-[#FFFBEA] p-2.5 text-sm">
+                <strong>Try this week:</strong> {o.actionThisWeek}
+              </p>
+            </div>
+          ))}
+        </div>
+        {pilot.alsoEquallySupportedNote && <p className="mt-3 text-xs text-muted-foreground">{pilot.alsoEquallySupportedNote}</p>}
+        {pilot.alsoSupportedNote && <p className="mt-1 text-xs text-muted-foreground">{pilot.alsoSupportedNote}</p>}
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <div className="rounded-lg bg-muted/50 p-4">
+            <p className="flex items-center gap-2 text-sm font-semibold"><Info className="h-4 w-4" aria-hidden /> What these options can and can&apos;t tell you</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+              {PILOT_SUGGESTION_LIMITS.map((l) => <li key={l}>{l}</li>)}
+            </ul>
+          </div>
+          <div className="rounded-lg bg-[#FFFBEA] p-4">
+            <p className="flex items-center gap-2 text-sm font-semibold"><Route className="h-4 w-4" aria-hidden /> How to explore an option</p>
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
+              {exploreSteps.map((step) => <li key={step}>{step}</li>)}
+            </ol>
+          </div>
+        </div>
+        <p className="mt-3 text-[11px] text-muted-foreground">
+          Scoring rules {pilot.rulesVersion} · questions {pilot.bankVersion}
+        </p>
+      </CardContent>
+    </Card>
   );
 }

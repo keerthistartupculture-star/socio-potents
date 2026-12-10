@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Textarea } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { pilotStandingOf, STANDING_LABELS_EN } from '@/lib/pilot/standing';
 
 export default function AdminUserDetailPage() {
   const params = useParams<{ id: string }>();
@@ -81,7 +82,8 @@ export default function AdminUserDetailPage() {
                   {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                   {a.recommendations.map((r: any) => (
                     <div key={r.id} className="rounded-lg border border-border p-2 text-sm">
-                      {r.career.title} — {Math.round(r.matchScore)}%
+                      {r.career.title} —{' '}
+                      {pilotStandingOf(r.reasoning) ? STANDING_LABELS_EN[pilotStandingOf(r.reasoning)!] : `${Math.round(r.matchScore)}%`}
                     </div>
                   ))}
                 </div>

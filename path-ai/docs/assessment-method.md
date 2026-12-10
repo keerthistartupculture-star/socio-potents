@@ -4,6 +4,11 @@ Status: **draft for specialist review.** This document describes what the code d
 (October 2026). It is not evidence that the method is valid. Section 6 lists what a qualified
 assessment specialist needs to review or test before the results are relied on.
 
+> **Pilot default (December 2026).** New attempts now use the fixed-choice pilot flow, which
+> makes no AI call: see `docs/pilot-scoring-rules.md`. Sections 2–4 below describe the original
+> AI conversation, which is still available with `ASSESSMENT_MODE=ai` and applies to attempts
+> started that way.
+
 ## 1. Who takes which assessment
 
 | Education level | Framework | Minimum answers |
