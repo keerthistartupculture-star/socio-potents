@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { GuardianConsentForm } from '@/components/assessment/GuardianConsentForm';
 import { DotGridBackground, BlobAccent, PathLines } from '@/components/marketing/BackgroundVectors';
 
 export function StartAssessmentPanel({
@@ -13,12 +14,15 @@ export function StartAssessmentPanel({
   isMinor,
   demoModeEnabled,
   openAttempt,
+  guardianGate = null,
 }: {
   userName: string;
   framework: 'BIG_FIVE' | 'MBTI';
   isMinor: boolean;
   demoModeEnabled: boolean;
   openAttempt: { id: string; answered: number } | null;
+  /** Set when this account may not start until a guardian consents (Class 10 or under 18). */
+  guardianGate?: { age: number | null; educationLevel: string } | null;
 }) {
   const router = useRouter();
   const [starting, setStarting] = useState(false);
@@ -36,6 +40,7 @@ export function StartAssessmentPanel({
       const data = await res.json();
       if (!res.ok) {
         setError(data.error ?? 'Could not start the assessment.');
+        if (data.code === 'GUARDIAN_CONSENT_REQUIRED') router.refresh();
         setStarting(false);
         return;
       }
@@ -70,12 +75,15 @@ export function StartAssessmentPanel({
             <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
               <li>There are no right or wrong answers — answer as naturally as you can.</li>
               <li>This assessment is for career exploration, not a psychological diagnosis.</li>
-              {isMinor && <li>A parent/guardian has already provided consent for this assessment.</li>}
+              {isMinor && !guardianGate && <li>A parent/guardian has already provided consent for this assessment.</li>}
             </ul>
           </div>
 
           {error && <p className="text-sm text-destructive">{error}</p>}
 
+          {guardianGate ? (
+            <GuardianConsentForm educationLevel={guardianGate.educationLevel} initialAge={guardianGate.age} />
+          ) : (
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button className="flex-1" size="lg" disabled={starting} onClick={() => start(false)}>
               {starting ? 'Opening...' : openAttempt ? `Continue where you left off (${openAttempt.answered} answered)` : 'Begin Assessment'}
@@ -86,6 +94,7 @@ export function StartAssessmentPanel({
               </Button>
             )}
           </div>
+          )}
         </CardContent>
       </Card>
       </div>

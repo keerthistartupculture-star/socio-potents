@@ -6,7 +6,7 @@ Mark each item **Pass**, **Fix needed** or **Blocked** after the retest on the Q
 | # | Item | Code status | Retest result |
 |---|------|-------------|---------------|
 | 1 | Answers and reports stay with the right account | Fixed. Checked locally with two accounts | ☐ |
-| 2 | Class 10 guardian requirement shown upfront | Fixed. Checked locally | ☐ |
+| 2 | Guardian consent by age (Class 10, and Class 12 under 18) | Fixed Dec 10. Checked locally. See [pilot-release-gates.md](pilot-release-gates.md) | ☐ |
 | 3 | School report is easy to act on | Fixed. Checked on the sample report and its PDF | ☐ |
 | 4 | School and working professional retested separately | Needs QA run | ☐ |
 | 5 | Pilot with 30–50 students | Not a code item. Blocked until items 1 and 2 pass | ☐ |

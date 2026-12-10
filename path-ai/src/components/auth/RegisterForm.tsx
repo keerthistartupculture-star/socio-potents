@@ -8,6 +8,7 @@ import { signIn } from 'next-auth/react';
 import { Button } from '@/components/ui/Button';
 import { Input, Label, Select, Textarea } from '@/components/ui/Input';
 import { isValidPhone } from '@/lib/validation';
+import { ADULT_AGE, guardianConsentRequired, isSchoolLevel } from '@/lib/guardianConsent';
 
 const EDUCATION_OPTIONS = [
   { value: 'CLASS_10', label: 'Class 10' },
@@ -40,7 +41,10 @@ export function RegisterForm() {
   // Optional consents start unticked: the person has to opt in, not opt out.
   const [consents, setConsents] = useState({ dataProcessing: false, analytics: false, guardianMinor: false });
 
-  const isMinor = form.educationLevel === 'CLASS_10';
+  const ageNum = form.age.trim() === '' ? null : Number(form.age);
+  // Class 10, anyone under 18, and Class 12 until an age is given (see lib/guardianConsent).
+  const isMinor = guardianConsentRequired({ educationLevel: form.educationLevel, age: ageNum });
+  const isSchool = isSchoolLevel(form.educationLevel);
 
   function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -63,6 +67,9 @@ export function RegisterForm() {
 
   function validateStepTwo(): FieldErrors {
     const e: FieldErrors = {};
+    if (isSchool && ageNum === null) {
+      e.age = `Please enter your age. School students under ${ADULT_AGE} need a parent or guardian to consent.`;
+    }
     if (isMinor) {
       if (form.guardianName.trim().length < 2) e.guardianName = "Please enter the parent/guardian's full name.";
       if (!form.guardianEmail.trim()) e.guardianEmail = "Please enter the parent/guardian's email address.";
@@ -70,7 +77,7 @@ export function RegisterForm() {
       else if (form.guardianEmail.trim().toLowerCase() === form.email.trim().toLowerCase())
         e.guardianEmail = "The parent/guardian's email must be different from the student's email.";
       if (!form.guardianRelation.trim()) e.guardianRelation = 'Please say how the guardian is related (e.g. Mother, Father).';
-      if (!consents.guardianMinor) e['consents.guardianMinor'] = 'A parent/guardian must tick the consent box for a Class 10 student.';
+      if (!consents.guardianMinor) e['consents.guardianMinor'] = 'A parent/guardian must tick the consent box for a Class 10 student or anyone under 18.';
     }
     if (!consents.dataProcessing) e['consents.dataProcessing'] = 'Please accept the data processing consent to continue.';
     return e;
@@ -105,6 +112,13 @@ export function RegisterForm() {
 
     const stepTwoErrors = validateStepTwo();
     setErrors(stepTwoErrors);
+    if (stepTwoErrors.age) {
+      // Age lives on step 1: send the student back there with the reason.
+      setFormError(stepTwoErrors.age);
+      setStep(1);
+      focusFirstError({ age: stepTwoErrors.age });
+      return;
+    }
     if (Object.keys(stepTwoErrors).length) {
       setFormError('Please fix the highlighted fields below.');
       focusFirstError(stepTwoErrors);
@@ -162,14 +176,14 @@ export function RegisterForm() {
       <h1 className="text-2xl font-bold">Create your account</h1>
       <p className="mt-1 text-sm text-muted-foreground">Step {step} of 2 · Fields marked * are required</p>
 
-      {/* Shown before any typing so Class 10 students don't find out at the last step that they
-          need a parent/guardian present, and have to abandon a half-filled form. */}
+      {/* Shown before any typing so Class 10 and under-18 students don't find out at the last
+          step that they need a parent/guardian present, and have to abandon a half-filled form. */}
       {(step === 1 || isMinor) && (
         <aside
           aria-labelledby="guardian-notice-heading"
           className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-900"
         >
-          <p id="guardian-notice-heading" className="font-medium">Class 10 student? Sign up with a parent or guardian.</p>
+          <p id="guardian-notice-heading" className="font-medium">Class 10 student, or under 18? Sign up with a parent or guardian.</p>
           <p className="mt-1">Before you can start, we will need your parent or guardian&apos;s:</p>
           <ul className="mt-1 list-disc pl-5">
             <li>full name</li>
@@ -177,7 +191,9 @@ export function RegisterForm() {
             <li>relationship to you (e.g. Mother, Father)</li>
             <li>consent, which they give by ticking a box on the next step</li>
           </ul>
-          <p className="mt-1 text-amber-800">Class 12, college students and working professionals can skip this.</p>
+          <p className="mt-1 text-amber-800">
+            If you are 18 or over and not in Class 10, you can skip this. Class 10 and Class 12 students must enter their age.
+          </p>
         </aside>
       )}
 
@@ -203,7 +219,7 @@ export function RegisterForm() {
               <Field label="Mobile number (optional)" name="phone" error={errors.phone}>
                 <Input {...fieldProps('phone')} type="tel" autoComplete="tel" inputMode="tel" placeholder="98765 43210" value={form.phone} onChange={(e) => update('phone', e.target.value)} />
               </Field>
-              <Field label="Age (optional)" name="age" error={errors.age}>
+              <Field label="Age (required for school students)" name="age" error={errors.age}>
                 <Input {...fieldProps('age')} type="number" inputMode="numeric" min={10} max={100} value={form.age} onChange={(e) => update('age', e.target.value)} />
               </Field>
             </div>
@@ -226,7 +242,7 @@ export function RegisterForm() {
               required
               name="educationLevel"
               error={errors.educationLevel}
-              hint={isMinor ? 'You will take the Big Five personality assessment.' : 'You will take the MBTI-based assessment.'}
+              hint={form.educationLevel === 'CLASS_10' ? 'You will take the Big Five personality assessment.' : 'You will take the MBTI-based assessment.'}
             >
               <Select {...fieldProps('educationLevel')} value={form.educationLevel} onChange={(e) => update('educationLevel', e.target.value)}>
                 {EDUCATION_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -247,7 +263,14 @@ export function RegisterForm() {
 
             {isMinor && (
               <fieldset className="rounded-lg border border-border bg-muted/50 p-4">
-                <legend className="px-1 text-sm font-medium">Parent/Guardian details (required for Class 10)</legend>
+                <legend className="px-1 text-sm font-medium">
+                  Parent/Guardian details (required for Class 10 and anyone under {ADULT_AGE})
+                </legend>
+                {form.educationLevel === 'CLASS_12' && ageNum === null && (
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    Go back and enter your age. If you are {ADULT_AGE} or over, this section is not needed.
+                  </p>
+                )}
                 <div className="space-y-3">
                   <Field label="Guardian's full name" required name="guardianName" error={errors.guardianName}>
                     <Input {...fieldProps('guardianName')} value={form.guardianName} onChange={(e) => update('guardianName', e.target.value)} />

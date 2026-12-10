@@ -80,7 +80,7 @@ describe('registerSchema field errors', () => {
   });
 
   it('requires guardian details and consent for Class 10', () => {
-    const r = registerSchema.safeParse({ ...base, educationLevel: 'CLASS_10' });
+    const r = registerSchema.safeParse({ ...base, educationLevel: 'CLASS_10', age: 15 });
     const errors = fieldErrorsOf(r.error!);
     expect(Object.keys(errors).sort()).toEqual(['consents.guardianMinor', 'guardianEmail', 'guardianName', 'guardianRelation']);
   });
@@ -89,6 +89,7 @@ describe('registerSchema field errors', () => {
     const r = registerSchema.safeParse({
       ...base,
       educationLevel: 'CLASS_10',
+      age: 15,
       guardianName: 'Meena Kumar',
       guardianEmail: 'meena@example.com',
       guardianRelation: 'Mother',
@@ -101,6 +102,7 @@ describe('registerSchema field errors', () => {
     const r = registerSchema.safeParse({
       ...base,
       educationLevel: 'CLASS_10',
+      age: 15,
       guardianName: 'Meena Kumar',
       guardianEmail: 'asha@example.com',
       guardianRelation: 'Mother',
