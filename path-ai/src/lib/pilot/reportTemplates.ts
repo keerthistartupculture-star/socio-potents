@@ -83,6 +83,8 @@ export interface PilotOptionView {
   interestReason: string | null;
   /** Grounded in a preference the answers actually lean towards. Null when they don't. */
   preferenceReason: string | null;
+  /** The real part of the job those activities connect to (optional: older stored reports lack it). */
+  jobLink?: string;
   actionThisWeek: string;
   /** The exact choices this option rests on, for counsellors and audit. */
   evidence: { questionId: string; optionId: string; label: string }[];
@@ -140,6 +142,7 @@ function optionView(o: StartingOptionResult, t: PilotText): PilotOptionView {
         : o.preferenceSupported && o.rule.preference
           ? t.preferenceReason(o.rule.preference.phrase)
           : null,
+    jobLink: o.rule.jobLink,
     actionThisWeek: o.rule.action,
     evidence: o.evidence.map((e) => ({ questionId: e.questionId, optionId: e.optionId, label: e.label })),
   };

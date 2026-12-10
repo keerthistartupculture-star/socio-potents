@@ -210,6 +210,48 @@ export function recommendationLabel(matchScore: number, reasoning?: unknown): st
   return standing ? STANDING_LABELS_EN[standing] : fitLabel(matchScore);
 }
 
+/** The short summary at the very top of the report and the PDF: what to read first. */
+export interface FirstScreen {
+  /** The two strengths that came through most clearly. */
+  strengths: { label: string; meaning: string }[];
+  /** 2-3 options to explore, each with its standing or fit label. */
+  options: { title: string; label: string }[];
+  /** One concrete thing to try this week, and the option it belongs to. */
+  action: { text: string; forTitle: string | null } | null;
+  /** Shown under the action when other options have their own tasks further down. */
+  actionNote: string | null;
+}
+
+export function firstScreenSummary(report: {
+  personalityProfile: PersonalityProfileInput;
+  careerMatches?: { title: string; matchScore: number; reasoning?: unknown }[];
+  thisWeek?: { action: string } | null;
+  pilot?: { startingOptions: { title: string; standing: string; standingLabel: string; actionThisWeek: string }[] } | null;
+}): FirstScreen {
+  const strengths = plainStrengths(report.personalityProfile)
+    .slice(0, 2)
+    .map((s) => ({ label: s.label, meaning: s.meaning }));
+  if (report.pilot) {
+    const opts = report.pilot.startingOptions;
+    // A "most supported" option's task goes first; among equals the fixed order is used and the
+    // note says every option has its own task, so no tied option is presented as the better one.
+    const lead = opts.find((o) => o.standing === 'most') ?? opts[0];
+    return {
+      strengths,
+      options: opts.map((o) => ({ title: o.title, label: o.standingLabel })),
+      action: lead ? { text: lead.actionThisWeek, forTitle: lead.title } : null,
+      actionNote: opts.length > 1 ? 'Each option further down has its own task. Pick whichever appeals most.' : null,
+    };
+  }
+  const matches = (report.careerMatches ?? []).slice(0, 3);
+  return {
+    strengths,
+    options: matches.map((m) => ({ title: m.title, label: recommendationLabel(m.matchScore, m.reasoning) })),
+    action: report.thisWeek ? { text: report.thisWeek.action, forTitle: matches[0]?.title ?? null } : null,
+    actionNote: null,
+  };
+}
+
 /** What the whole report rests on — shown near the top of the web report and the PDF. */
 export function reportBasis(name: string, method?: string): string {
   if (method === 'PILOT_STRUCTURED') {

@@ -5,6 +5,7 @@ import { PILOT_QUESTIONS, PILOT_QUESTION_BANK_VERSION, servedPilotQuestions, typ
 import { PILOT_SCORING_RULES_VERSION, pickStartingOptions, scorePilotAnswers, validatePilotAnswer, type PilotAnswer } from './scoringRules';
 import { STARTING_OPTIONS, type StartingOptionRule } from './startingOptions';
 import { buildPilotReportSection } from './reportTemplates';
+import { firstScreenSummary } from '../parentReport';
 
 // Fictional students. Same everyday-preference answers for both; only activities differ.
 const SHARED_PREFERENCES: PilotAnswer[] = [
@@ -154,6 +155,7 @@ describe('pilot starting options: standing and cut lists (synthetic rules)', () 
     category: 'Test',
     interests,
     preference,
+    jobLink: `Work ${id}`,
     action: `Try ${id}`,
   });
   const act = (optionId: string, interests: StartingOptionRule['interests']) => ({ questionId: 'A01', optionId, label: optionId, interests });
@@ -275,5 +277,71 @@ describe('assessment mode', () => {
     expect(isPilotAssessment(PILOT_ATTEMPT_VERSIONS)).toBe(true);
     expect(PILOT_ATTEMPT_VERSIONS).toMatchObject({ aiModelVersion: 'none', scoringAlgorithmVersion: PILOT_SCORING_RULES_VERSION });
     expect(isPilotAssessment({ questionBankVersion: '1.0.0' })).toBe(false);
+  });
+});
+
+describe('result quality: job-linked reasons, tasks and the first screen', () => {
+  const canteen = report(CANTEEN_STUDENT);
+  const visual = report(VISUAL_STUDENT);
+
+  it('gives every career its own sentence about the real part of the job', () => {
+    const links = STARTING_OPTIONS.map((s) => s.jobLink);
+    for (const l of links) expect(l.length).toBeGreaterThan(40);
+    expect(new Set(links).size).toBe(links.length);
+    for (const o of [...canteen.startingOptions, ...visual.startingOptions]) expect(o.jobLink).toBeTruthy();
+  });
+
+  it('uses the agreed mini tasks for Data Analyst and Graphic Designer', () => {
+    const task = (title: string) => STARTING_OPTIONS.find((s) => s.careerTitle === title)!.action;
+    expect(task('Data Analyst')).toMatch(/five numbers/);
+    expect(task('Data Analyst')).toMatch(/biggest change/);
+    expect(task('Graphic Designer')).toMatch(/club notice/);
+    expect(task('Graphic Designer')).toMatch(/find the date and what to do/);
+  });
+
+  const profile = {
+    framework: 'BIG_FIVE' as const,
+    bigFive: {
+      OPENNESS: { score: 0.8, confidence: 1 },
+      CONSCIENTIOUSNESS: { score: 0.7, confidence: 1 },
+      EXTRAVERSION: { score: 0.4, confidence: 1 },
+      AGREEABLENESS: { score: 0.5, confidence: 1 },
+      NEUROTICISM: { score: 0.5, confidence: 1 },
+    },
+  };
+
+  it('leads a pilot report with two strengths, its options and one action from those options', () => {
+    const fs1 = firstScreenSummary({ personalityProfile: profile, pilot: canteen });
+    expect(fs1.strengths).toHaveLength(2);
+    expect(fs1.options.map((o) => o.title)).toEqual(canteen.startingOptions.map((o) => o.title));
+    expect(fs1.options.length).toBeGreaterThanOrEqual(2);
+    expect(fs1.options.length).toBeLessThanOrEqual(3);
+    expect(canteen.startingOptions.map((o) => o.actionThisWeek)).toContain(fs1.action?.text);
+    expect(fs1.options.map((o) => o.title)).toContain(fs1.action?.forTitle);
+    expect(fs1.actionNote).toMatch(/own task/);
+    expect(JSON.stringify(fs1)).not.toMatch(/Closer match|%/);
+  });
+
+  it('gives the two demo students different options and actions on the first screen', () => {
+    const a = firstScreenSummary({ personalityProfile: profile, pilot: canteen });
+    const b = firstScreenSummary({ personalityProfile: profile, pilot: visual });
+    expect(a.strengths).toEqual(b.strengths);
+    expect(a.options.filter((o) => b.options.some((x) => x.title === o.title))).toEqual([]);
+    expect(a.action?.text).not.toBe(b.action?.text);
+  });
+
+  it('uses the existing "this week" action for chat-based reports', () => {
+    const fs2 = firstScreenSummary({
+      personalityProfile: profile,
+      careerMatches: [
+        { title: 'Teacher', matchScore: 82 },
+        { title: 'Writer / Author', matchScore: 70 },
+        { title: 'Lawyer', matchScore: 60 },
+        { title: 'Nurse', matchScore: 55 },
+      ],
+      thisWeek: { action: 'Explain one topic to a younger student.' },
+    });
+    expect(fs2.options.map((o) => o.title)).toEqual(['Teacher', 'Writer / Author', 'Lawyer']);
+    expect(fs2.action).toEqual({ text: 'Explain one topic to a younger student.', forTitle: 'Teacher' });
   });
 });

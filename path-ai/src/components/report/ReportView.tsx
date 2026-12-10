@@ -32,11 +32,12 @@ import { MilestoneTimeline } from '@/components/report/MilestoneTimeline';
 import { CareerMap } from '@/components/report/CareerMap';
 import {
   audienceCopy,
-  careerAreas,
   everydayScales,
   exploreStepsFor,
   firstName,
   recommendationLabel,
+  firstScreenSummary,
+  type FirstScreen,
   mbtiPlainGuide,
   MBTI_INTRO,
   normalizeAudience,
@@ -46,7 +47,6 @@ import {
   plainText,
   reportBasis,
   studyApproaches,
-  studyStartingPoint,
   STUDY_NOTE,
   suggestionLimitsFor,
   type StudyApproach,
@@ -121,8 +121,6 @@ export function ReportView({ report, reportId, pdfHref }: { report: ReportJson; 
   const strengths = plainStrengths(report.personalityProfile);
   const approaches = studyApproaches(report.personalityProfile);
   const scales = everydayScales(report.personalityProfile);
-  const areas = careerAreas(report.careerMatches);
-  const studyHeadline = studyStartingPoint(approaches);
   const mbti = mbtiPlainGuide(report.personalityProfile);
   const you = audience === 'PARENT' ? name : 'you';
   const pilot = report.pilot;
@@ -160,16 +158,8 @@ export function ReportView({ report, reportId, pdfHref }: { report: ReportJson; 
           </div>
         </div>
 
-        {/* At a glance infographic */}
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
-          <GlanceTile icon={Sparkles} label="Came through most clearly" value={strengths[0]?.label ?? '—'} />
-          <GlanceTile icon={BookOpen} label={copy.studyLabel} value={studyHeadline} />
-          {pilot ? (
-            <GlanceTile icon={Compass} label="Starting options to explore" value={pilot.startingOptions.map((o) => o.title).join(' · ') || '—'} />
-          ) : (
-            <GlanceTile icon={Compass} label="Career area to explore first" value={areas[0]?.area ?? '—'} />
-          )}
-        </div>
+        {/* First screen: what to read first. The detailed report follows below. */}
+        <FirstScreenCard summary={firstScreenSummary(report)} name={name} you={you} />
 
         <p className="mt-4 flex gap-2 rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -492,17 +482,57 @@ export function ReportView({ report, reportId, pdfHref }: { report: ReportJson; 
   );
 }
 
-function GlanceTile({ icon: Icon, label, value }: { icon: typeof Sparkles; label: string; value: string }) {
+function FirstScreenCard({ summary, name, you }: { summary: FirstScreen; name: string; you: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 shadow-sm">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F5C400]">
-        <Icon className="h-5 w-5 text-[#0A0A0A]" />
-      </span>
-      <div className="min-w-0">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-        <p className="text-sm font-bold leading-snug">{value}</p>
-      </div>
-    </div>
+    <Card className="mt-6 border-[#F5C400]">
+      <CardHeader>
+        <CardTitle>{name}&apos;s results at a glance</CardTitle>
+        <p className="text-xs text-muted-foreground">The details, and the reasons behind each option, are further down.</p>
+      </CardHeader>
+      <CardContent className="grid gap-4 sm:grid-cols-3">
+        <div>
+          <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <Sparkles className="h-4 w-4" aria-hidden /> Came through most clearly
+          </p>
+          <ul className="mt-2 space-y-2">
+            {summary.strengths.map((s) => (
+              <li key={s.label}>
+                <p className="text-sm font-bold">{s.label}</p>
+                <p className="text-xs text-muted-foreground">{s.meaning}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <Compass className="h-4 w-4" aria-hidden /> Options to explore
+          </p>
+          <ul className="mt-2 space-y-2">
+            {summary.options.map((o) => (
+              <li key={o.title}>
+                <p className="text-sm font-bold">{o.title}</p>
+                <p className="text-xs text-muted-foreground">{o.label}</p>
+              </li>
+            ))}
+            {summary.options.length === 0 && <li className="text-sm text-muted-foreground">—</li>}
+          </ul>
+        </div>
+        <div className="rounded-lg bg-[#FFFBEA] p-3">
+          <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <CalendarCheck className="h-4 w-4" aria-hidden /> One thing {you === 'you' ? 'to try' : `${name} can try`} this week
+          </p>
+          {summary.action ? (
+            <>
+              {summary.action.forTitle && <p className="mt-2 text-xs font-semibold">For {summary.action.forTitle}:</p>}
+              <p className="mt-1 text-sm">{plainText(summary.action.text)}</p>
+              {summary.actionNote && <p className="mt-2 text-xs text-muted-foreground">{summary.actionNote}</p>}
+            </>
+          ) : (
+            <p className="mt-2 text-sm text-muted-foreground">Pick one option below and try its first step.</p>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -532,6 +562,11 @@ function PilotOptions({ pilot, name, exploreSteps }: { pilot: PilotReportSection
               {o.interestReason && (
                 <p className="mt-2 text-sm text-muted-foreground">
                   <strong className="text-foreground">From the activities {name} chose:</strong> {o.interestReason}
+                </p>
+              )}
+              {o.jobLink && (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  <strong className="text-foreground">In the job:</strong> {o.jobLink}
                 </p>
               )}
               {o.preferenceReason && (
