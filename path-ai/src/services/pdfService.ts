@@ -10,9 +10,11 @@ import {
   exploreStepsFor,
   firstName,
   fitLabel,
+  recommendationLabel,
   mbtiPlainGuide,
   MBTI_INTRO,
   normalizeAudience,
+  PILOT_SUGGESTION_LIMITS,
   plainList,
   plainStrengths,
   plainText,
@@ -22,6 +24,7 @@ import {
   STUDY_NOTE,
   suggestionLimitsFor,
 } from '@/lib/parentReport';
+import type { PilotReportSection } from '@/lib/pilot/reportTemplates';
 
 // Server-side PDF generation (spec §12/§34). Reports are rendered from the already-persisted
 // reportJson (see reportService.ts) so re-rendering never re-runs the assessment or AI calls.
@@ -231,6 +234,51 @@ const STYLE_ROWS: [string, string][] = [
   ['how_they_make_decisions', 'Making choices'],
 ];
 
+const STANDING_PILL = {
+  most: { backgroundColor: YELLOW, color: BLACK },
+  equal: { backgroundColor: '#FFFFFF', color: BLACK, border: `0.75pt solid ${BLACK}` },
+  also: { backgroundColor: '#f1f1f1', color: GREY },
+} as const;
+
+/** Pilot starting options: separate reasons and one action each. No fit label, no map. */
+function pilotOptionsPdf(pilot: PilotReportSection, name: string, exploreSteps: string[]) {
+  return [
+    h(Text, { key: 'po-h', style: styles.h2, minPresenceAhead: 200 }, 'Starting options to explore'),
+    h(Text, { key: 'po-basis', style: styles.note }, pilot.basisNote),
+    pilot.tieNote ? h(Text, { key: 'po-tie', style: styles.basis }, pilot.tieNote) : null,
+    ...pilot.startingOptions.map((o) =>
+      h(
+        View,
+        { key: `po-${o.id}`, style: { ...styles.careerCard, borderLeft: `3pt solid ${YELLOW}` }, wrap: false },
+        h(
+          View,
+          { style: styles.careerHead },
+          h(Text, { style: styles.careerTitle }, o.title),
+          h(Text, { style: { ...styles.pill, ...STANDING_PILL[o.standing] } }, o.standingLabel)
+        ),
+        h(Text, { style: styles.careerCategory }, o.category),
+        o.interestReason ? h(Text, { style: { marginBottom: 2 } }, `From the activities ${name} chose: ${o.interestReason}`) : null,
+        o.preferenceReason ? h(Text, { style: { marginBottom: 2 } }, `From everyday preferences: ${o.preferenceReason}`) : null,
+        h(Text, { style: { ...styles.box, fontSize: 9.5 } }, `Try this week: ${o.actionThisWeek}`)
+      )
+    ),
+    pilot.alsoEquallySupportedNote ? h(Text, { key: 'po-also', style: styles.note }, pilot.alsoEquallySupportedNote) : null,
+    pilot.alsoSupportedNote ? h(Text, { key: 'po-lower', style: styles.note }, pilot.alsoSupportedNote) : null,
+    h(
+      View,
+      { key: 'po-cols', style: styles.cols },
+      h(
+        View,
+        { style: { ...styles.box, flex: 1, marginRight: 6 } },
+        h(Text, { style: styles.boxTitle, minPresenceAhead: 40 }, "What these options can and can't tell you"),
+        ...bullets(PILOT_SUGGESTION_LIMITS)
+      ),
+      h(View, { style: { ...styles.box, flex: 1 } }, h(Text, { style: styles.boxTitle, minPresenceAhead: 40 }, 'How to explore an option'), ...bullets(exploreSteps))
+    ),
+    h(Text, { key: 'po-ver', style: { ...styles.note, marginTop: 4 } }, `Scoring rules ${pilot.rulesVersion} · questions ${pilot.bankVersion}`),
+  ];
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function ReportDocument({ report }: { report: any }) {
   const meta = report.meta;
@@ -247,6 +295,7 @@ function ReportDocument({ report }: { report: any }) {
   const mbti = mbtiPlainGuide(report.personalityProfile);
   const plan = report.actionPlan ?? { day_30: [], day_60: [], day_90: [] };
   const roadmap: string[] = report.careerRoadmap ?? [];
+  const pilot: PilotReportSection | undefined = report.pilot;
   const planChars = [...(plan.day_30 ?? []), ...(plan.day_60 ?? []), ...(plan.day_90 ?? [])].join('').length;
 
   return h(
@@ -289,17 +338,21 @@ function ReportDocument({ report }: { report: any }) {
         ...[
           ['CAME THROUGH MOST CLEARLY', strengths[0]?.label ?? '-'],
           [copy.studyLabel.toUpperCase(), studyHeadline],
-          ['CAREER AREA TO EXPLORE FIRST', areas[0]?.area ?? '-'],
+          pilot
+            ? ['STARTING OPTIONS TO EXPLORE', pilot.startingOptions.map((o) => o.title).join(' · ') || '-']
+            : ['CAREER AREA TO EXPLORE FIRST', areas[0]?.area ?? '-'],
         ].map(([label, value]) =>
           h(View, { key: label, style: styles.tile }, h(Text, { style: styles.tileLabel }, label), h(Text, { style: styles.tileValue }, value))
         )
       ),
 
-      h(Text, { style: styles.basis }, reportBasis(name)),
+      h(Text, { style: styles.basis }, reportBasis(name, meta.method)),
+      pilot?.languageFallbackNote ? h(Text, { style: { ...styles.basis, color: BLACK } }, pilot.languageFallbackNote) : null,
 
       h(Text, { style: styles.h2 }, `${name} in a nutshell`),
       h(Text, { style: styles.paragraph }, plainText(report.executiveSummary)),
       report.personalityAnalysis ? h(Text, { style: styles.paragraph }, plainText(report.personalityAnalysis)) : null,
+      pilot ? h(Text, { style: styles.paragraph }, pilot.planningSentence) : null,
 
       report.answerLink || report.thisWeek
         ? h(
@@ -419,6 +472,9 @@ function ReportDocument({ report }: { report: any }) {
         )
       ),
 
+      ...(pilot
+        ? pilotOptionsPdf(pilot, name, exploreStepsFor(audience))
+        : [
       h(Text, { style: styles.h2, minPresenceAhead: 300 }, 'Careers worth exploring'),
       h(Text, { style: styles.note }, 'Each line joins a career to the student. A thicker line means a closer fit with the answers given.'),
       h(CareerMapPdf, { name, matches }),
@@ -426,7 +482,7 @@ function ReportDocument({ report }: { report: any }) {
         h(
           View,
           { key: i, style: { ...styles.careerCard, borderLeft: `3pt solid ${areaColor(c.category)}` }, wrap: false },
-          h(View, { style: styles.careerHead }, h(Text, { style: styles.careerTitle }, c.title), h(Text, { style: styles.matchBadge }, fitLabel(c.matchScore))),
+          h(View, { style: styles.careerHead }, h(Text, { style: styles.careerTitle }, c.title), h(Text, { style: styles.matchBadge }, recommendationLabel(c.matchScore, c.reasoning))),
           h(Text, { style: styles.careerCategory }, c.category),
           c.reasoning?.whyItFits ? h(Text, {}, `Why it was suggested: ${plainText(c.reasoning.whyItFits)}`) : null,
           c.skillGaps?.length ? h(Text, { style: { fontSize: 8.5, color: GREY, marginTop: 3 } }, `Skills to build: ${c.skillGaps.join(', ')}`) : null
@@ -450,7 +506,11 @@ function ReportDocument({ report }: { report: any }) {
         )
       ),
 
-      h(
+          ]),
+
+      roadmap.length === 0
+        ? null
+        : h(
         View,
         {},
         h(Text, { style: styles.h2, minPresenceAhead: 60 }, 'The journey ahead'),
@@ -476,7 +536,10 @@ function ReportDocument({ report }: { report: any }) {
           )
         : null,
 
-      h(
+      // Pilot reports carry only template-grounded sections; these AI-narrative ones are left out.
+      pilot
+        ? null
+        : h(
         View,
         { style: styles.cols },
         h(View, { style: styles.col }, h(Text, { style: styles.h2, minPresenceAhead: 60 }, `Where ${name} can grow`), ...bullets(plainList(report.developmentAreas))),
@@ -490,7 +553,9 @@ function ReportDocument({ report }: { report: any }) {
         )
       ),
 
-      h(
+      pilot
+        ? null
+        : h(
         View,
         // Kept on one page with its heading when short (the usual case); a very long plan is allowed
         // to break so it can never be clipped.
@@ -515,8 +580,8 @@ function ReportDocument({ report }: { report: any }) {
       h(
         View,
         { wrap: false },
-        h(Text, { style: styles.h2 }, 'Good to keep in mind'),
-        h(Text, { style: styles.paragraph }, plainText(report.careerRisksConsiderations)),
+        report.careerRisksConsiderations ? h(Text, { style: styles.h2 }, 'Good to keep in mind') : null,
+        report.careerRisksConsiderations ? h(Text, { style: styles.paragraph }, plainText(report.careerRisksConsiderations)) : null,
         h(Text, { style: styles.disclaimer }, copy.disclaimer)
       )
     )

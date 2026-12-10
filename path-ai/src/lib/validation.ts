@@ -110,6 +110,20 @@ export const editAnswerSchema = z.object({
   responseText: z.string().trim().min(1).max(5000),
 });
 
+/** Review screen: re-picked choices for a pilot answer already given. */
+export const editChoiceSchema = z.object({
+  order: z.number().int().min(1),
+  optionIds: z.array(z.string().trim().min(1).max(40)).min(1).max(10),
+});
+
+/** A structured (pilot) answer: chosen option ids, plus optional words that are never scored. */
+export const choiceRespondSchema = z.object({
+  questionId: z.string().trim().min(1).max(20),
+  optionIds: z.array(z.string().trim().min(1).max(40)).min(1).max(10),
+  note: z.string().max(500).optional().nullable(),
+  durationMs: z.number().int().min(0).max(600_000).optional(),
+});
+
 export const questionUpsertSchema = z.object({
   code: z.string().trim().min(2).max(20),
   framework: z.enum(['BIG_FIVE', 'MBTI']),

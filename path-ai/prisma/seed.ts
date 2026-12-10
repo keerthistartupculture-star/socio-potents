@@ -21,10 +21,10 @@ const bigFiveQuestions: { dimension: string; text: string }[] = [
   { dimension: 'OPENNESS', text: 'Describe a time you daydreamed about inventing or imagining something completely new. What was it?' },
   // CONSCIENTIOUSNESS
   { dimension: 'CONSCIENTIOUSNESS', text: 'You have three assignments due the same week. Walk me through how you would plan your days.' },
-  { dimension: 'CONSCIENTIOUSNESS', text: 'You finish a project two days before the deadline. What do you typically do with that extra time?' },
+  { dimension: 'CONSCIENTIOUSNESS', text: 'You are in charge of the science-club stall at the school fair. How do you get it ready?' },
   { dimension: 'CONSCIENTIOUSNESS', text: 'Your room or desk gets messy during exam season. How does that affect you, and what do you do about it?' },
   { dimension: 'CONSCIENTIOUSNESS', text: 'You promised to help a friend with notes but you are also behind on your own revision. What happens next?' },
-  { dimension: 'CONSCIENTIOUSNESS', text: 'A teacher gives a long-term project with no reminders along the way. How do you make sure you do not forget it?' },
+  { dimension: 'CONSCIENTIOUSNESS', text: 'Your class team gets a month-long model-making project. How do you share out the work and keep it moving?' },
   { dimension: 'CONSCIENTIOUSNESS', text: 'You realize halfway through an exam that you misread the instructions. What do you do?' },
   // EXTRAVERSION
   { dimension: 'EXTRAVERSION', text: 'It is the first day at a new school and you do not know anyone. How do you spend the lunch break?' },
@@ -95,7 +95,7 @@ const mbtiQuestions: { dimension: string; text: string; audience?: 'students' | 
   { dimension: 'J_P', text: 'Your schedule for the week just got disrupted by something unplanned. How does that make you feel, and what do you do?' },
   { dimension: 'J_P', text: 'Do you prefer having a clear to-do list and sticking to it, or keeping options open and deciding as you go?' },
   { dimension: 'J_P', text: 'When packing for a trip, do you plan and pack days ahead, or do it last minute and adapt as needed?' },
-  { dimension: 'J_P', text: 'A project has a flexible deadline. Do you finish early to have it done, or use the full time available?' },
+  { dimension: 'J_P', text: 'Your club is putting on an event next month. Would you rather fix the full programme now, or keep it open and decide closer to the day?' },
   { dimension: 'J_P', text: 'How do you feel when plans change at the last minute — mildly annoyed and needing to re-plan, or easily adaptable?' },
   { dimension: 'J_P', text: 'When starting a big assignment, do you outline the whole thing first, or dive in and figure it out as you go?', audience: 'students' },
   { dimension: 'J_P', text: 'Do you like closing out decisions quickly once you have enough information, or keep exploring options as long as possible?' },

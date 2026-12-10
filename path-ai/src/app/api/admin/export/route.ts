@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminSession, requireRole } from '@/lib/adminAuth';
 import { prisma } from '@/lib/prisma';
+import { pilotStandingOf } from '@/lib/pilot/standing';
 
 // CSV export for users/assessments/personality/career-recommendations (spec §33).
 // Streams a modest row cap rather than the whole table (spec §34).
@@ -59,7 +60,7 @@ export async function GET(req: Request) {
       orderBy: { createdAt: 'desc' },
     });
     csv = toCsv(
-      recs.map((r) => ({ assessmentId: r.assessmentId, userId: r.assessment.userId, career: r.career.title, matchScore: r.matchScore, rank: r.rank }))
+      recs.map((r) => ({ assessmentId: r.assessmentId, userId: r.assessment.userId, career: r.career.title, matchScore: pilotStandingOf(r.reasoning) ? '' : r.matchScore, pilotStanding: pilotStandingOf(r.reasoning) ?? '', rank: r.rank }))
     );
     filename = 'career-recommendations.csv';
   } else {

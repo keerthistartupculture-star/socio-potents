@@ -4,7 +4,7 @@ import { generateMentorReply, isGeminiConfigured } from '@/services/geminiServic
 import { buildMentorSystemPrompt } from '@/config/prompts/taskPrompts';
 import { isMinorEducationLevel } from '@/config/frameworks';
 import { logger } from '@/lib/logger';
-import { firstName, fitLabel, plainList, plainStrengths, plainText, studyApproaches, studyStartingPoint } from '@/lib/parentReport';
+import { firstName, recommendationLabel, plainList, plainStrengths, plainText, studyApproaches, studyStartingPoint } from '@/lib/parentReport';
 import { classifyMessage, crisisReply, guardReply, humanRequestNote } from '@/lib/mentorSafety';
 
 // AI mentor chat (standing chat widget, not part of the assessment interview). One continuous
@@ -56,7 +56,7 @@ function summarizeReport(reportJson: any): string {
   const topMatches = (reportJson.careerMatches ?? [])
     .slice(0, 5)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    .map((c: any) => `${c.title} (${fitLabel(c.matchScore)})`)
+    .map((c: any) => `${c.title} (${recommendationLabel(c.matchScore, c.reasoning)})`)
     .join(', ');
   const profile = reportJson.personalityProfile;
   const strengths = profile ? plainStrengths(profile).map((s) => `${s.label} (${s.level.toLowerCase()})`).join(', ') : '';

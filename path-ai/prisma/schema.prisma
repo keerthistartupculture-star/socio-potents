@@ -308,6 +308,12 @@ model QuestionResponse {
   aiReasoningSummary  String?
   followUpNeeded      Boolean     @default(false)
   followUpQuestion    String?
+  // Pilot (structured) answers: which bank question and choices were picked. Scoring reads only
+  // these, through the versioned rules in src/lib/pilot. note is the optional free text — kept
+  // for counsellors, never scored.
+  bankItemId          String?
+  choiceIds           String[]    @default([])
+  note                String?
   order               Int
   respondedAt         DateTime    @default(now())
   durationMs          Int?

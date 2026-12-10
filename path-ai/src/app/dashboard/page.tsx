@@ -12,7 +12,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { buttonClasses } from '@/components/ui/Button';
 import { AccountGuard } from '@/components/auth/AccountGuard';
 import { PersonalityMiniChart } from '@/components/dashboard/PersonalityMiniChart';
-import { fitLabel } from '@/lib/parentReport';
+import { recommendationLabel } from '@/lib/parentReport';
+import { pilotStandingOf } from '@/lib/pilot/standing';
 import { DotGridBackground, BlobAccent, PathLines, CompassRings } from '@/components/marketing/BackgroundVectors';
 import { getBranding } from '@/lib/branding';
 import type { AssessmentStatus } from '@prisma/client';
@@ -59,7 +60,11 @@ export default async function DashboardPage() {
   const daysSinceCompletion = latestCompleted?.completedAt ? Math.floor((Date.now() - latestCompleted.completedAt.getTime()) / 86_400_000) : null;
   const canRetake = !openAttempt && (!latestCompleted || (daysSinceCompletion ?? 0) > RETAKE_DAYS);
   const completedCount = user.assessments.filter((a) => a.status === 'COMPLETED').length;
-  const topMatch = latestCompleted?.recommendations[0];
+  const recs = latestCompleted?.recommendations ?? [];
+  // Pilot suggestions that are equally supported have no order, so none of them is "first".
+  const tiedTop = recs.filter((r) => pilotStandingOf(r.reasoning) === 'equal');
+  const topMatch = tiedTop.length ? undefined : recs[0];
+  const firstToExplore = tiedTop.length ? tiedTop.map((r) => r.career.title).join(' · ') : topMatch ? topMatch.career.title : '—';
   // Attempt numbers count from the first attempt (list is newest-first).
   const attemptNumber = (id: string) => user.assessments.length - user.assessments.findIndex((a) => a.id === id);
 
@@ -132,8 +137,8 @@ export default async function DashboardPage() {
               <StatCard icon={ListChecks} label="Assessments completed" value={String(completedCount)} accent={branding.primaryColor} />
               <StatCard
                 icon={Award}
-                label="First career to explore"
-                value={topMatch ? topMatch.career.title : '—'}
+                label={tiedTop.length ? 'Equally supported options' : 'First career to explore'}
+                value={firstToExplore}
                 accent={branding.primaryColor}
               />
               <StatCard
@@ -201,7 +206,7 @@ export default async function DashboardPage() {
                         <div key={r.id} className="rounded-lg border border-border bg-card p-3">
                           <div className="flex items-center justify-between text-sm">
                             <p className="font-medium">{r.career.title}</p>
-                            <span className="font-semibold" style={{ color: '#8a6d00' }}>{fitLabel(r.matchScore)}</span>
+                            <span className="font-semibold" style={{ color: '#8a6d00' }}>{recommendationLabel(r.matchScore, r.reasoning)}</span>
                           </div>
                         </div>
                       ))}

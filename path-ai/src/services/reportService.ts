@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import type { PersonalityScore, Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { logger } from '@/lib/logger';
 import { generateStructuredJson, isGeminiConfigured } from '@/services/geminiService';
@@ -15,6 +16,9 @@ import {
   type AnswerTurn,
   type ThisWeek,
 } from '@/lib/reportNextStep';
+import { isPilotAssessment } from '@/lib/assessmentMode';
+import { buildPilotReportSection } from '@/lib/pilot/reportTemplates';
+import { loadPilotAnswers, scorePilotAssessment } from '@/services/pilotAssessmentService';
 
 // Report pipeline (spec §30): personality -> strengths -> interests -> career matching
 // (already done by earlier stages) -> AI narrative -> structured Report JSON -> PDF. The
@@ -345,6 +349,12 @@ export async function generateReport(assessmentId: string) {
   const studentFirstName = (assessment.user.name ?? '').trim().split(/\s+/)[0] || 'Your child';
   const audience = audienceForEducation(assessment.educationLevelAtTime);
 
+  // Pilot attempts: template-only report from the stored choices. No AI call.
+  if (isPilotAssessment(assessment)) {
+    const pilotJson = await pilotReportJson({ assessment, personalityScore, recommendations, studentFirstName, audience, learningStyle });
+    return persistReport(assessment, personalityScore, pilotJson);
+  }
+
   let narrative: z.infer<typeof narrativeSchema>;
   if (!assessment.isDemo && isGeminiConfigured()) {
     try {
@@ -461,10 +471,19 @@ export async function generateReport(assessmentId: string) {
     disclaimer: audienceCopy(audience, studentFirstName).disclaimer,
   };
 
+  return persistReport(assessment, personalityScore, reportJson);
+}
+
+async function persistReport(
+  assessment: { id: string; framework: 'BIG_FIVE' | 'MBTI' },
+  personalityScore: PersonalityScore,
+  reportJson: object
+) {
   const updated = await prisma.report.update({
-    where: { assessmentId },
+    where: { assessmentId: assessment.id },
     data: {
-      reportJson,
+      // Plain JSON by construction; the interfaces just lack Prisma's index signature.
+      reportJson: reportJson as unknown as Prisma.InputJsonValue,
       status: 'READY',
       personalityResultLabel: assessment.framework === 'MBTI' ? personalityScore.mbtiType : 'Big Five profile',
       generatedAt: new Date(),
@@ -478,4 +497,90 @@ export async function generateReport(assessmentId: string) {
     logger.error('PDF rendering failed; report JSON is still available', { reportId: updated.id, error: String(err) });
     return updated;
   }
+}
+
+type AssessmentWithUser = Prisma.AssessmentGetPayload<{ include: { user: true } }>;
+type RecommendationWithCareer = Prisma.CareerRecommendationGetPayload<{ include: { career: { include: { category: true } } } }>;
+
+interface ReportInputs {
+  assessment: AssessmentWithUser;
+  personalityScore: PersonalityScore;
+  recommendations: RecommendationWithCareer[];
+  studentFirstName: string;
+  audience: ReportAudience;
+  learningStyle: LearningStyle;
+}
+
+function reportMeta({ assessment, audience }: Pick<ReportInputs, 'assessment' | 'audience'>, reportVersion: string) {
+  return {
+    assessmentId: assessment.id,
+    userId: assessment.userId,
+    studentName: assessment.user.name,
+    assessmentDate: assessment.completedAt ?? new Date(),
+    assessmentType: assessment.framework,
+    educationLevel: assessment.educationLevelAtTime,
+    reportVersion,
+    audience,
+    isMinor: isMinorEducationLevel(assessment.educationLevelAtTime),
+  };
+}
+
+function profileOf(assessment: AssessmentWithUser, personalityScore: PersonalityScore) {
+  return {
+    framework: assessment.framework,
+    bigFive: personalityScore.bigFive,
+    mbti: personalityScore.mbti,
+    mbtiType: personalityScore.mbtiType,
+    confidenceOverall: personalityScore.confidenceOverall,
+  };
+}
+
+/**
+ * Pilot report: every sentence comes from fixed templates filled with the student's own choices
+ * (lib/pilot/reportTemplates). No AI call, no invented narrative — sections the templates cannot
+ * ground (work-style descriptions, 3-month plans) are left empty and not shown.
+ */
+async function pilotReportJson({ assessment, personalityScore, recommendations, studentFirstName, audience, learningStyle }: ReportInputs) {
+  const [score, answers] = await Promise.all([scorePilotAssessment(assessment), loadPilotAnswers(assessment.id)]);
+  const pilot = buildPilotReportSection({
+    name: studentFirstName,
+    score,
+    answered: answers.length,
+    preferredLanguage: assessment.user.preferredLanguage,
+  });
+  const careerIdByTitle = new Map(recommendations.map((r) => [r.career.title, r.careerId]));
+  pilot.startingOptions = pilot.startingOptions.map((o) => ({ ...o, careerId: careerIdByTitle.get(o.title) }));
+
+  return {
+    meta: { ...reportMeta({ assessment, audience }, '3.0.0-pilot'), method: 'PILOT_STRUCTURED' },
+    executiveSummary: pilot.summary,
+    personalityAnalysis: '',
+    personalityProfile: profileOf(assessment, personalityScore),
+    naturalStrengths: [] as string[],
+    developmentAreas: [] as string[],
+    learningStyle,
+    parentTips: [] as string[],
+    workStudyStyle: {},
+    // Kept for other readers (mentor context, dashboards). Pilot pages render `pilot` instead.
+    careerMatches: pilot.startingOptions
+      .filter((o) => o.careerId)
+      .map((o) => ({
+        careerId: o.careerId!,
+        title: o.title,
+        category: o.category,
+        matchScore: o.evidence.length,
+        reasoning: { whyItFits: o.interestReason ?? o.preferenceReason ?? '', standing: o.standing },
+        strengths: [] as string[],
+        skillGaps: [] as string[],
+        educationPathway: [] as string[],
+        entryLevelRoles: [] as string[],
+      })),
+    careerRoadmap: [] as string[],
+    suggestedSkills: [] as string[],
+    suggestedActivities: pilot.startingOptions.map((o) => o.actionThisWeek),
+    careerRisksConsiderations: '',
+    actionPlan: { day_30: [] as string[], day_60: [] as string[], day_90: [] as string[] },
+    disclaimer: audienceCopy(audience, studentFirstName).disclaimer,
+    pilot,
+  };
 }
