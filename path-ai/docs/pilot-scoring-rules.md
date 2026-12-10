@@ -8,7 +8,7 @@ code does. It does not show that the method is valid.
 | What | Version | Where |
 |---|---|---|
 | Question bank | `pilot-bank-2026.12.1` | `src/lib/pilot/questionBank.ts` |
-| Scoring rules | `pilot-rules-2026.12.2` | `src/lib/pilot/scoringRules.ts`, `src/lib/pilot/startingOptions.ts` |
+| Scoring rules | `pilot-rules-2026.12.3` | `src/lib/pilot/scoringRules.ts`, `src/lib/pilot/startingOptions.ts` |
 | Report wording | follows the rules version | `src/lib/pilot/reportTemplates.ts` |
 
 Both version strings live in `src/lib/pilot/versions.ts`. Every pilot attempt stores them on its
@@ -47,7 +47,7 @@ keeps them in `reportJson.pilot`.
   saved (`QuestionResponse.note`) and shown on the review screen, but **it is never scored**.
   A test checks that adding notes changes nothing.
 
-## Scoring rules (`pilot-rules-2026.12.2`)
+## Scoring rules (`pilot-rules-2026.12.3`)
 
 1. **Answers.** Only answers to served (reviewed) questions are used. An answer is ignored if it
    names an unknown choice, has duplicate choices or has more choices than allowed. Only the first
@@ -90,8 +90,15 @@ keeps them in `reportJson.pilot`.
      is labelled "Also supported", never "most". Tied options are labelled "Equally supported — no order". Later ones
      are labelled "Also supported". The old "Closer match" / "Good overlap" labels are not used.
    - **Reasons and action.** Each option has two separate reasons. The first quotes the
-     activities the student chose. The second names an everyday preference, and appears only when
-     the answers lean that way. Each option also has one action to try this week.
+     activities the student chose, followed by an "In the job" sentence naming the real part of
+     that work those activities connect to (`jobLink`, one per option). The second names an
+     everyday preference, and appears only when the answers lean that way. Each option also has
+     one action to try this week.
+   - **First screen.** The report and the PDF open with a summary (`firstScreenSummary` in
+     `src/lib/parentReport.ts`): the two strengths that came through most clearly, the starting
+     options with their standing, and one action to try this week. The action comes from the
+     "most supported" option, or the first option in fixed order when they are tied, with a note
+     that every option has its own task.
    - **Elsewhere in the app.** Pilot suggestions have no similarity score. Their stored
      `matchScore` is only an evidence count, so the dashboard, admin pages, mentor context and CSV
      export show the standing label (`recommendationLabel` in `src/lib/parentReport.ts`), never a
@@ -124,7 +131,8 @@ keeps them in `reportJson.pilot`.
   `docs/assessment-method.md` §6 still apply.
 - **Bank changes mid-attempt.** The current bank is always the one served. An attempt started on
   an older bank version is finished on the current bank.
-- **Live check of the review re-pick.** On the review screen, a fixed-choice answer is changed by
+- **Review re-pick in the browser.** On the review screen, a fixed-choice answer is changed by
   re-picking its options (never by editing text): the server validates the new choices like a
   first answer and updates the stored choices and the shown text together, keeping the note. This
-  is covered by unit tests but has not been tried end-to-end against a database yet.
+  was tried end-to-end against a local database on 10 Dec (through the server, not by clicking
+  the review screen).

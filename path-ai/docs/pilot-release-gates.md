@@ -112,7 +112,7 @@ staging reset.
 
 **Live on `sociopotents.in/path-ai` since 10 Dec** (socio-potents pull request #6, merge
 `e45cc0e`; Path-AI pull request #5, merge `e3204a6`). New Class 10 and Class 12 attempts get 14
-reviewed fixed-choice questions, scored by versioned rules (`pilot-rules-2026.12.1`), and a report
+reviewed fixed-choice questions, scored by versioned rules (now `pilot-rules-2026.12.3`), and a report
 built only from templates. No AI call. College students and professionals keep the AI
 conversation. An attempt started before the deploy continues in its original mode.
 

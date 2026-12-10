@@ -11,6 +11,8 @@ import {
   firstName,
   fitLabel,
   recommendationLabel,
+  firstScreenSummary,
+  type FirstScreen,
   mbtiPlainGuide,
   MBTI_INTRO,
   normalizeAudience,
@@ -240,6 +242,44 @@ const STANDING_PILL = {
   also: { backgroundColor: '#f1f1f1', color: GREY },
 } as const;
 
+/** First screen: two strengths, the options to explore and one action, above the detailed report. */
+function firstScreenPdf(summary: FirstScreen, name: string, you: string) {
+  const col = (key: string, label: string, children: unknown[], extra: Record<string, unknown> = {}) =>
+    h(View, { key, style: { ...styles.tile, ...extra } }, h(Text, { style: styles.tileLabel }, label), ...(children as never[]));
+  return h(
+    View,
+    { style: styles.tiles, wrap: false },
+    col(
+      'fs-strengths',
+      'CAME THROUGH MOST CLEARLY',
+      summary.strengths.map((s) =>
+        h(View, { key: s.label, style: { marginBottom: 4 } }, h(Text, { style: styles.tileValue }, s.label), h(Text, { style: { fontSize: 8, color: GREY } }, s.meaning))
+      )
+    ),
+    col(
+      'fs-options',
+      'OPTIONS TO EXPLORE',
+      summary.options.length
+        ? summary.options.map((o) =>
+            h(View, { key: o.title, style: { marginBottom: 4 } }, h(Text, { style: styles.tileValue }, o.title), h(Text, { style: { fontSize: 8, color: GREY } }, o.label))
+          )
+        : [h(Text, { key: 'none', style: styles.tileValue }, '-')]
+    ),
+    col(
+      'fs-action',
+      `ONE THING ${you === 'you' ? 'TO TRY' : `${name.toUpperCase()} CAN TRY`} THIS WEEK`,
+      summary.action
+        ? [
+            summary.action.forTitle ? h(Text, { key: 'for', style: { fontSize: 8, fontFamily: 'Helvetica-Bold', marginBottom: 2 } }, `For ${summary.action.forTitle}:`) : null,
+            h(Text, { key: 'act', style: { fontSize: 9 } }, plainText(summary.action.text)),
+            summary.actionNote ? h(Text, { key: 'note', style: { fontSize: 8, color: GREY, marginTop: 3 } }, summary.actionNote) : null,
+          ]
+        : [h(Text, { key: 'none', style: { fontSize: 9 } }, 'Pick one option below and try its first step.')],
+      { marginRight: 0, backgroundColor: '#FFFBEA' }
+    )
+  );
+}
+
 /** Pilot starting options: separate reasons and one action each. No fit label, no map. */
 function pilotOptionsPdf(pilot: PilotReportSection, name: string, exploreSteps: string[]) {
   return [
@@ -258,6 +298,7 @@ function pilotOptionsPdf(pilot: PilotReportSection, name: string, exploreSteps: 
         ),
         h(Text, { style: styles.careerCategory }, o.category),
         o.interestReason ? h(Text, { style: { marginBottom: 2 } }, `From the activities ${name} chose: ${o.interestReason}`) : null,
+        o.jobLink ? h(Text, { style: { marginBottom: 2 } }, `In the job: ${o.jobLink}`) : null,
         o.preferenceReason ? h(Text, { style: { marginBottom: 2 } }, `From everyday preferences: ${o.preferenceReason}`) : null,
         h(Text, { style: { ...styles.box, fontSize: 9.5 } }, `Try this week: ${o.actionThisWeek}`)
       )
@@ -332,19 +373,7 @@ function ReportDocument({ report }: { report: any }) {
         h(Text, { style: styles.bannerTitle }, `${name}'s Strengths & Learning Report`),
         h(Text, { style: styles.bannerMeta }, `${meta.studentName}  ·  ${new Date(meta.assessmentDate).toDateString()}`)
       ),
-      h(
-        View,
-        { style: styles.tiles },
-        ...[
-          ['CAME THROUGH MOST CLEARLY', strengths[0]?.label ?? '-'],
-          [copy.studyLabel.toUpperCase(), studyHeadline],
-          pilot
-            ? ['STARTING OPTIONS TO EXPLORE', pilot.startingOptions.map((o) => o.title).join(' · ') || '-']
-            : ['CAREER AREA TO EXPLORE FIRST', areas[0]?.area ?? '-'],
-        ].map(([label, value]) =>
-          h(View, { key: label, style: styles.tile }, h(Text, { style: styles.tileLabel }, label), h(Text, { style: styles.tileValue }, value))
-        )
-      ),
+      firstScreenPdf(firstScreenSummary(report), name, audience === 'PARENT' ? name : 'you'),
 
       h(Text, { style: styles.basis }, reportBasis(name, meta.method)),
       pilot?.languageFallbackNote ? h(Text, { style: { ...styles.basis, color: BLACK } }, pilot.languageFallbackNote) : null,
