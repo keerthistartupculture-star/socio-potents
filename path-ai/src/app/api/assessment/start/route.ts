@@ -6,6 +6,7 @@ import { startOrResumeAssessment } from '@/services/assessmentService';
 import { isGeminiConfigured } from '@/services/geminiService';
 import { rateLimit, clientKeyFromRequest } from '@/lib/rateLimit';
 import { logger } from '@/lib/logger';
+import { blockedPendingGuardianConsent, GUARDIAN_CONSENT_BLOCK_MESSAGE } from '@/lib/guardianConsent';
 
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
@@ -15,8 +16,13 @@ export async function POST(req: Request) {
   const { allowed } = rateLimit(clientKeyFromRequest(req, `assessment-start:${userId}`));
   if (!allowed) return NextResponse.json({ error: 'Too many requests. Please slow down.' }, { status: 429 });
 
-  const user = await prisma.user.findUnique({ where: { id: userId } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, include: { profile: { select: { guardianConsent: true } } } });
   if (!user) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
+
+  // Under 18 or Class 10: no attempt (demo included) starts or resumes until a guardian has consented.
+  if (blockedPendingGuardianConsent({ ...user, guardianConsent: user.profile?.guardianConsent })) {
+    return NextResponse.json({ error: GUARDIAN_CONSENT_BLOCK_MESSAGE, code: 'GUARDIAN_CONSENT_REQUIRED' }, { status: 403 });
+  }
 
   const body = await req.json().catch(() => ({}));
   const isDemo = Boolean(body?.isDemo);

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireOwnedAssessment } from '@/lib/assessmentAccess';
+import { ownerNeedsGuardianConsent, requireOwnedAssessment } from '@/lib/assessmentAccess';
+import { GUARDIAN_CONSENT_BLOCK_MESSAGE } from '@/lib/guardianConsent';
 import { AssessmentStateError, submitResponse } from '@/services/assessmentService';
 import { respondSchema } from '@/lib/validation';
 import { rateLimit, clientKeyFromRequest } from '@/lib/rateLimit';
@@ -9,6 +10,9 @@ import { logger } from '@/lib/logger';
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const access = await requireOwnedAssessment(params.id);
   if (!access) return NextResponse.json({ error: 'Not found.' }, { status: 404 });
+  if (await ownerNeedsGuardianConsent(access.userId)) {
+    return NextResponse.json({ error: GUARDIAN_CONSENT_BLOCK_MESSAGE, code: 'GUARDIAN_CONSENT_REQUIRED' }, { status: 403 });
+  }
 
   const { allowed } = rateLimit(clientKeyFromRequest(req, `assessment-respond:${access.userId}`));
   if (!allowed) {

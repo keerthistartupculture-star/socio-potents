@@ -57,19 +57,25 @@ be logged?
   - Add "Delete my account and data" and "Download my data" for users?
   - How should deletion requests from guardians be handled?
 
-## 6. Minor users (Class 10)
+## 6. Minor users (Class 10 and anyone under 18)
+
+**Who needs a guardian** (one rule, `src/lib/guardianConsent.ts`): every Class 10 student; anyone
+whose age is under 18 at any education level; and a Class 12 account with no age on record.
 
 **Enforced today:**
-- Guardian name, email and relationship are required, and the guardian's email must differ from
-  the student's.
-- A guardian-consent tick-box is required at signup.
+- Class 10 and Class 12 students must enter their age at signup.
+- When a guardian is needed: guardian name, email and relationship are required, the guardian's
+  email must differ from the student's, and a guardian-consent tick-box is required.
+- The server refuses to start an attempt, or save an answer, for an account that needs a guardian
+  and has no recorded consent. The start page then shows a form where the student confirms their
+  age and, if under 18, the guardian gives consent (stored as a GUARDIAN_MINOR consent record).
 
 **Not done:**
 - The guardian is never contacted, so the consent is **not verified**: the student could tick the
   box themselves.
 - Reminder emails go to the student only.
 - The AI mentor is available to minors with the same data flow (only its tone is adapted).
-- Age is never checked against education level.
+- The age is self-reported and not checked against anything.
 
 **DECISIONS:**
 - Verify guardian consent by email before the assessment starts?

@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
-import { requireOwnedAssessment } from '@/lib/assessmentAccess';
+import { ownerNeedsGuardianConsent, requireOwnedAssessment } from '@/lib/assessmentAccess';
 import { AccountGuard } from '@/components/auth/AccountGuard';
 import { AssessmentSessionClient } from '@/components/assessment/AssessmentSessionClient';
 import { DotGridBackground, BlobAccent, PathLines } from '@/components/marketing/BackgroundVectors';
@@ -13,6 +13,8 @@ export default async function AssessmentSessionPage({ params }: { params: { id: 
     const report = await prisma.report.findUnique({ where: { assessmentId: params.id }, select: { id: true } });
     redirect(report ? `/report/${report.id}` : '/dashboard');
   }
+  // An attempt opened before the age rule existed can't be continued until a guardian consents.
+  if (await ownerNeedsGuardianConsent(access.userId)) redirect('/assessment/start');
 
   return (
     <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden">

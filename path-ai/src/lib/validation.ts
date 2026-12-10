@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { guardianConsentRequired, isSchoolLevel } from './guardianConsent';
 
 // Central input-validation schemas (spec §22 — SQLi/XSS defense starts at the boundary).
 
@@ -63,8 +64,14 @@ export const registerSchema = z
     }),
   })
   .superRefine((d, ctx) => {
-    // Class 10 students are minors: a reachable parent/guardian must be named and must consent.
-    if (d.educationLevel !== 'CLASS_10') return;
+    // School students must give an age: it decides whether a guardian has to consent (Class 12
+    // students can be 17 or 18).
+    if (isSchoolLevel(d.educationLevel) && d.age === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['age'], message: 'Please enter your age. School students under 18 need a parent or guardian to consent.' });
+      return;
+    }
+    // Class 10, or under 18: a reachable parent/guardian must be named and must consent.
+    if (!guardianConsentRequired(d)) return;
     if (!d.guardianName || d.guardianName.length < 2) {
       ctx.addIssue({ code: 'custom', path: ['guardianName'], message: "Please enter the parent/guardian's full name." });
     }
@@ -77,7 +84,7 @@ export const registerSchema = z
       ctx.addIssue({ code: 'custom', path: ['guardianRelation'], message: 'Please say how the guardian is related (e.g. Mother, Father).' });
     }
     if (!d.consents.guardianMinor) {
-      ctx.addIssue({ code: 'custom', path: ['consents', 'guardianMinor'], message: 'A parent/guardian must tick the consent box for a Class 10 student.' });
+      ctx.addIssue({ code: 'custom', path: ['consents', 'guardianMinor'], message: 'A parent/guardian must tick the consent box for a Class 10 student or anyone under 18.' });
     }
   });
 
@@ -147,4 +154,38 @@ export const mentorMessageSchema = z.object({
 export function safeParseOrNull<T>(schema: z.ZodSchema<T>, data: unknown): T | null {
   const result = schema.safeParse(data);
   return result.success ? result.data : null;
+}
+
+/** Guardian consent given after sign-up, for accounts that the age rule now blocks (e.g. a
+ * 17-year-old Class 12 student who signed up when Class 12 could skip the guardian step).
+ * `studentEmail` is the account's own email, so the guardian's must differ from it. */
+export function laterGuardianConsentSchema(p: { educationLevel: string; studentEmail: string }) {
+  return z
+    .object({
+      age: z.number({ required_error: 'Please enter your age.', invalid_type_error: 'Please enter your age.' }).int('Age must be a whole number.').min(10, 'Age must be between 10 and 100.').max(100, 'Age must be between 10 and 100.'),
+      guardianName: optionalString(100),
+      guardianEmail: z.preprocess(
+        (v) => (v === '' ? undefined : v),
+        z.string().trim().email('Please enter a valid parent/guardian email address.').toLowerCase().optional()
+      ),
+      guardianRelation: optionalString(50),
+      guardianConsent: z.boolean().default(false),
+    })
+    .superRefine((d, ctx) => {
+      if (!guardianConsentRequired({ educationLevel: p.educationLevel, age: d.age })) return;
+      if (!d.guardianName || d.guardianName.length < 2) {
+        ctx.addIssue({ code: 'custom', path: ['guardianName'], message: "Please enter the parent/guardian's full name." });
+      }
+      if (!d.guardianEmail) {
+        ctx.addIssue({ code: 'custom', path: ['guardianEmail'], message: "Please enter the parent/guardian's email address." });
+      } else if (d.guardianEmail === p.studentEmail.toLowerCase()) {
+        ctx.addIssue({ code: 'custom', path: ['guardianEmail'], message: "The parent/guardian's email must be different from the student's email." });
+      }
+      if (!d.guardianRelation) {
+        ctx.addIssue({ code: 'custom', path: ['guardianRelation'], message: 'Please say how the guardian is related (e.g. Mother, Father).' });
+      }
+      if (!d.guardianConsent) {
+        ctx.addIssue({ code: 'custom', path: ['guardianConsent'], message: 'A parent/guardian must tick the consent box.' });
+      }
+    });
 }
