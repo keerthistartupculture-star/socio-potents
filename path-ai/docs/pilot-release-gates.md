@@ -1,12 +1,12 @@
 # School pilot release gates: status
 
-Updated 10 Dec 2026. **No school links go out until gates 1 and 2 are marked Pass on the QA
+Updated 10 Dec 2026 (gate 1 fix live). **No school links go out until gates 1 and 2 are marked Pass on the QA
 environment.** Local evidence below used fictional `@example.test` profiles on a local database
 only.
 
 | Gate | Status | Why |
 |---|---|---|
-| 1. Guardian consent by age | **Fix needed.** Fix written and passing locally; not deployed | The old rule asked only Class 10 for a guardian. A 17-year-old in Class 12 could start with no guardian consent. |
+| 1. Guardian consent by age | **Not yet Pass.** Fixed and live since 10 Dec; QA account retest pending | The old rule asked only Class 10 for a guardian. The fix is live (see "Live check" below), but the sign-up and start flows haven't been run with approved QA accounts on the live site. |
 | 2. Shared device, two accounts | **Not yet Pass.** Passes locally; QA retest pending | The code fix exists and works locally. It hasn't been retested with the approved QA accounts on QA. |
 | 3. Pilot (one school, 30–50 students) | **Blocked** | Waits for gates 1 and 2 to pass, and for the school's approval. |
 
@@ -56,7 +56,14 @@ the student is 18 or over, saving the age is enough and "Begin" appears.
 | Sign-up page notice | Reads *"Class 10 student, or under 18? Sign up with a parent or guardian."* ✅ |
 | Unit tests (`src/lib/guardianConsent.test.ts` + existing) | 129/129 pass, typecheck clean ✅ |
 
-**QA retest to mark Pass** (after deploy, approved synthetic profiles):
+**Live check (10 Dec, read-only, no accounts created):** the live site builds from
+`keerthistartupculture-star/socio-potents` (`main`, `path-ai/` folder), not this repository. The fix
+went there as pull request #4 (merge `187cadb`). On `sociopotents.in/path-ai/register` the notice
+now reads *"Class 10 student, or under 18? Sign up with a parent or guardian."*, the old "Class 12…
+can skip this" line is gone, and the age field reads "Age (required for school students)". The new
+consent endpoint answers 401 "Please sign in." (it returned 404 before the deploy).
+
+**QA retest to mark Pass** (on the live site, approved synthetic profiles):
 - [ ] Class 12, age 17: sign-up is refused without guardian details. With them, the test starts.
 - [ ] Class 12, age 18: sign-up and start with no guardian step.
 - [ ] Class 12, age blank: sign-up asks for an age and returns to step 1.
