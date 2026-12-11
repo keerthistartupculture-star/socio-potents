@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exploreStepsFor, fitLabel, plainStrengths, plainText, studyApproaches, studyStartingPoint, suggestionLimitsFor } from './parentReport';
+import { exploreStepsFor, plainStrengths, plainText, recommendationLabels, standingsFor, studyApproaches, studyStartingPoint, suggestionLimitsFor } from './parentReport';
 
 describe('plainText', () => {
   it('removes personality-test vocabulary', () => {
@@ -45,11 +45,26 @@ describe('plain profile helpers', () => {
   });
 });
 
-describe('fitLabel', () => {
-  it('uses overlap wording, never outcome or percentage wording', () => {
-    for (const score of [95, 70, 55, 20]) {
-      expect(fitLabel(score)).not.toMatch(/%|excellent|great|success/i);
+describe('recommendationLabels (AI-mode career suggestions)', () => {
+  const m = (matchScore: number) => ({ matchScore });
+
+  it('never says "Closer match", "Good overlap" or shows a percentage', () => {
+    for (const list of [[m(95), m(70), m(55)], [m(82), m(81), m(80)], [m(40)]]) {
+      for (const l of recommendationLabels(list)) expect(l).not.toMatch(/Closer match|Good overlap|%|excellent|great|success/i);
     }
+  });
+
+  it('marks one option as most supported only when it is clearly ahead', () => {
+    expect(standingsFor([m(90), m(80), m(79)])).toEqual(['most', 'also', 'also']);
+  });
+
+  it('keeps ties: options the answers do not separate are equally supported, not ranked', () => {
+    expect(standingsFor([m(84), m(83), m(82), m(70)])).toEqual(['equal', 'equal', 'equal', 'also']);
+    expect(recommendationLabels([m(84), m(83)])).toEqual(['Equally supported — no order', 'Equally supported — no order']);
+  });
+
+  it('keeps the stored standing of pilot suggestions', () => {
+    expect(standingsFor([{ matchScore: 1, reasoning: { standing: 'equal' } }, { matchScore: 3, reasoning: { standing: 'also' } }])).toEqual(['equal', 'also']);
   });
 });
 

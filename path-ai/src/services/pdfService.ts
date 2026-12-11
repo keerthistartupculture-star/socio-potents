@@ -9,8 +9,7 @@ import {
   everydayScales,
   exploreStepsFor,
   firstName,
-  fitLabel,
-  recommendationLabel,
+  recommendationLabels,
   firstScreenSummary,
   type FirstScreen,
   mbtiPlainGuide,
@@ -172,12 +171,13 @@ function CareerMapPdf({ name, matches }: { name: string; matches: MatchLike[] })
   const bw = 132;
   const bh = 40;
   const shown = matches.slice(0, 6);
+  const labels = recommendationLabels(shown);
   const areas = careerAreas(shown);
   const colorOf = (a: string) => AREA_COLORS[areas.findIndex((x) => x.area === a) % AREA_COLORS.length];
   const nodes = shown.map((m, i) => {
     const angle = -Math.PI / 2 + (i * 2 * Math.PI) / shown.length;
     // Even ring (no pull towards the centre): six strong matches would otherwise overlap.
-    return { ...m, x: cx + Math.cos(angle) * rx, y: cy + Math.sin(angle) * ry, color: colorOf(m.category) };
+    return { ...m, label: labels[i], x: cx + Math.cos(angle) * rx, y: cy + Math.sin(angle) * ry, color: colorOf(m.category) };
   });
   const shortName = name.length > 10 ? `${name.slice(0, 9)}.` : name;
   return h(
@@ -204,7 +204,7 @@ function CareerMapPdf({ name, matches }: { name: string; matches: MatchLike[] })
             line
           )
         ),
-        h(Text, { key: `f${n.title}`, x: n.x - bw / 2 + 10, y: n.y + 10, fill: GREY, style: { fontSize: 7.5 } }, fitLabel(n.matchScore)),
+        h(Text, { key: `f${n.title}`, x: n.x - bw / 2 + 10, y: n.y + 10, fill: GREY, style: { fontSize: 7.5 } }, n.label),
       ])
     ),
     h(
@@ -509,11 +509,11 @@ function ReportDocument({ report }: { report: any }) {
       h(Text, { style: styles.h2, minPresenceAhead: 300 }, 'Careers worth exploring'),
       h(Text, { style: styles.note }, 'Each line joins a career to the student. A thicker line means a closer fit with the answers given.'),
       h(CareerMapPdf, { name, matches }),
-      ...matches.slice(0, 6).map((c, i) =>
+      ...matches.slice(0, 6).map((c, i, shown) =>
         h(
           View,
           { key: i, style: { ...styles.careerCard, borderLeft: `3pt solid ${areaColor(c.category)}` }, wrap: false },
-          h(View, { style: styles.careerHead }, h(Text, { style: styles.careerTitle }, c.title), h(Text, { style: styles.matchBadge }, recommendationLabel(c.matchScore, c.reasoning))),
+          h(View, { style: styles.careerHead }, h(Text, { style: styles.careerTitle }, c.title), h(Text, { style: styles.matchBadge }, recommendationLabels(shown)[i])),
           h(Text, { style: styles.careerCategory }, c.category),
           c.reasoning?.whyItFits ? h(Text, {}, `Why it was suggested: ${plainText(c.reasoning.whyItFits)}`) : null,
           c.skillGaps?.length ? h(Text, { style: { fontSize: 8.5, color: GREY, marginTop: 3 } }, `Skills to build: ${c.skillGaps.join(', ')}`) : null

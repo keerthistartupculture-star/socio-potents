@@ -3,7 +3,7 @@
 // nearer the centre made six strong matches pile onto each other.) Careers in the same area
 // share a colour. On narrow screens the SVG would shrink its labels past legibility, so a
 // stacked list takes its place.
-import { careerAreas, fitLabel } from '@/lib/parentReport';
+import { careerAreas, recommendationLabels } from '@/lib/parentReport';
 
 const AREA_COLORS = ['#F5C400', '#0EA5E9', '#10B981', '#F97316', '#8B5CF6', '#EC4899'];
 const W = 640;
@@ -15,6 +15,7 @@ const BOX_H = 44;
 
 export function CareerMap({ name, matches }: { name: string; matches: { title: string; category: string; matchScore: number }[] }) {
   const shown = matches.slice(0, 6);
+  const labels = recommendationLabels(shown);
   const areas = careerAreas(shown);
   const colorOf = (area: string) => AREA_COLORS[areas.findIndex((a) => a.area === area) % AREA_COLORS.length];
 
@@ -22,6 +23,7 @@ export function CareerMap({ name, matches }: { name: string; matches: { title: s
     const angle = -Math.PI / 2 + (i * 2 * Math.PI) / shown.length;
     return {
       ...m,
+      label: labels[i],
       x: CX + Math.cos(angle) * 240,
       y: CY + Math.sin(angle) * 140,
       color: colorOf(m.category),
@@ -59,7 +61,7 @@ export function CareerMap({ name, matches }: { name: string; matches: { title: s
             <text x={14} y={19} fontSize={11.5} fontWeight={700} fill="#0A0A0A">
               {n.title.length > 21 ? `${n.title.slice(0, 20)}…` : n.title}
             </text>
-            <text x={14} y={34} fontSize={10} fill="#6B7280">{fitLabel(n.matchScore)}</text>
+            <text x={14} y={34} fontSize={10} fill="#6B7280">{n.label}</text>
           </g>
         ))}
       </svg>
@@ -69,7 +71,7 @@ export function CareerMap({ name, matches }: { name: string; matches: { title: s
           <li key={n.title} className="flex items-center gap-3 rounded-lg border border-border p-3" style={{ borderLeft: `5px solid ${n.color}` }}>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">{n.title}</p>
-              <p className="text-xs text-muted-foreground">{fitLabel(n.matchScore)}</p>
+              <p className="text-xs text-muted-foreground">{n.label}</p>
             </div>
           </li>
         ))}

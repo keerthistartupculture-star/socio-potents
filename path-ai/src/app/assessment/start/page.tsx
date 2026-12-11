@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { frameworkForEducation } from '@/config/frameworks';
+import { assessmentModeForNewAttempt, isPilotAssessment } from '@/lib/assessmentMode';
 import { blockedPendingGuardianConsent, guardianConsentRequired } from '@/lib/guardianConsent';
 import { StartAssessmentPanel } from '@/components/assessment/StartAssessmentPanel';
 
@@ -22,14 +23,19 @@ export default async function AssessmentStartPage() {
   const openAttempt = await prisma.assessment.findFirst({
     where: { userId, isDemo: false, status: { in: ['IN_PROGRESS', 'PAUSED', 'NOT_STARTED'] }, deletedAt: null },
     orderBy: { createdAt: 'desc' },
-    select: { id: true, _count: { select: { responses: true } } },
+    select: { id: true, questionBankVersion: true, _count: { select: { responses: true } } },
   });
+  // An open attempt keeps the version it started with; otherwise the student's class decides.
+  const mode = openAttempt
+    ? (isPilotAssessment(openAttempt) ? 'pilot' : 'ai')
+    : assessmentModeForNewAttempt(user.educationLevel);
 
   return (
     <StartAssessmentPanel
       openAttempt={openAttempt ? { id: openAttempt.id, answered: openAttempt._count.responses } : null}
       userName={user.name}
       framework={framework}
+      mode={mode}
       isMinor={guardianConsentRequired(user)}
       guardianGate={
         blockedPendingGuardianConsent({ ...user, guardianConsent: user.profile?.guardianConsent })

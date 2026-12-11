@@ -5,7 +5,7 @@
 //
 // Pure functions only — imported by both the client report page and the server PDF renderer.
 
-import { pilotStandingOf, STANDING_LABELS_EN } from './pilot/standing';
+import { pilotStandingOf, STANDING_LABELS_EN, type OptionStanding } from './pilot/standing';
 
 export type Framework = 'BIG_FIVE' | 'MBTI';
 
@@ -192,22 +192,32 @@ export function careerAreas(matches: { title: string; category: string; matchSco
   return [...byArea.values()].sort((a, b) => b.score - a.score);
 }
 
-/**
- * Plain label for how closely the answers line up with a career. Words only — the underlying
- * number is a similarity between self-described tendencies and a career profile, so showing it
- * as a percentage would wrongly suggest a measured chance of success.
- */
-export function fitLabel(score: number): string {
-  return score >= 80 ? 'Closer match' : score >= 65 ? 'Good overlap' : score >= 50 ? 'Some overlap' : 'Worth exploring';
-}
+/** Similarity points within which two AI-mode suggestions count as equally supported. */
+export const TIE_MARGIN = 3;
 
 /**
- * Label for a stored career suggestion. Pilot suggestions carry no similarity score (their
- * matchScore is only an evidence count), so they are labelled by their standing instead.
+ * Where each suggestion stands against the others in the same list. Pilot suggestions carry their
+ * stored standing. AI-mode suggestions have a similarity score between self-described tendencies
+ * and a career profile, which is not a measured fit, so it is never shown as a number or as fixed
+ * wording like "Closer match". It is only compared within the list: one clearly ahead is "most
+ * supported", options within TIE_MARGIN of the top are "equally supported" (ties are kept, not
+ * ranked), and the rest are "also supported".
  */
-export function recommendationLabel(matchScore: number, reasoning?: unknown): string {
-  const standing = pilotStandingOf(reasoning);
-  return standing ? STANDING_LABELS_EN[standing] : fitLabel(matchScore);
+export function standingsFor(items: { matchScore: number; reasoning?: unknown }[]): OptionStanding[] {
+  if (items.length === 0) return [];
+  const top = Math.max(...items.map((i) => i.matchScore));
+  const nearTop = items.filter((i) => top - i.matchScore < TIE_MARGIN).length;
+  return items.map((i) => {
+    const stored = pilotStandingOf(i.reasoning);
+    if (stored) return stored;
+    if (top - i.matchScore < TIE_MARGIN) return nearTop > 1 ? 'equal' : 'most';
+    return 'also';
+  });
+}
+
+/** Labels for a list of suggestions, in the same order (see standingsFor). */
+export function recommendationLabels(items: { matchScore: number; reasoning?: unknown }[]): string[] {
+  return standingsFor(items).map((s) => STANDING_LABELS_EN[s]);
 }
 
 /** The short summary at the very top of the report and the PDF: what to read first. */
@@ -243,10 +253,12 @@ export function firstScreenSummary(report: {
       actionNote: opts.length > 1 ? 'Each option further down has its own task. Pick whichever appeals most.' : null,
     };
   }
-  const matches = (report.careerMatches ?? []).slice(0, 3);
+  const all = report.careerMatches ?? [];
+  const labels = recommendationLabels(all);
+  const matches = all.slice(0, 3);
   return {
     strengths,
-    options: matches.map((m) => ({ title: m.title, label: recommendationLabel(m.matchScore, m.reasoning) })),
+    options: matches.map((m, i) => ({ title: m.title, label: labels[i] })),
     action: report.thisWeek ? { text: report.thisWeek.action, forTitle: matches[0]?.title ?? null } : null,
     actionNote: null,
   };

@@ -35,7 +35,7 @@ import {
   everydayScales,
   exploreStepsFor,
   firstName,
-  recommendationLabel,
+  recommendationLabels,
   firstScreenSummary,
   type FirstScreen,
   mbtiPlainGuide,
@@ -126,6 +126,7 @@ export function ReportView({
 }) {
   const [copied, setCopied] = useState(false);
   const name = firstName(report.meta.studentName);
+  const matchLabels = recommendationLabels(report.careerMatches ?? []);
   const audience = normalizeAudience(report.meta.audience);
   const copy = audienceCopy(audience, name);
 
@@ -382,11 +383,11 @@ export function ReportView({
           <CardContent>
             <CareerMap name={name} matches={report.careerMatches} />
             <div className="mt-4 space-y-3">
-              {report.careerMatches.map((c) => (
+              {report.careerMatches.map((c, i) => (
                 <div key={c.careerId} className="rounded-lg border border-border p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold">{c.title}</p>
-                    <span className="rounded-full bg-[#F5C400] px-2.5 py-0.5 text-xs font-bold text-[#0A0A0A]">{recommendationLabel(c.matchScore, c.reasoning)}</span>
+                    <span className="rounded-full bg-[#F5C400] px-2.5 py-0.5 text-xs font-bold text-[#0A0A0A]">{matchLabels[i]}</span>
                   </div>
                   <p className="text-xs text-muted-foreground">{c.category}</p>
                   {c.reasoning?.whyItFits && <p className="mt-2 text-sm text-muted-foreground"><strong className="text-foreground">Why it was suggested:</strong> {plainText(c.reasoning.whyItFits)}</p>}
