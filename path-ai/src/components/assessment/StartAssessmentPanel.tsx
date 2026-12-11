@@ -11,6 +11,7 @@ import { DotGridBackground, BlobAccent, PathLines } from '@/components/marketing
 export function StartAssessmentPanel({
   userName,
   framework,
+  mode = 'ai',
   isMinor,
   demoModeEnabled,
   openAttempt,
@@ -18,6 +19,8 @@ export function StartAssessmentPanel({
 }: {
   userName: string;
   framework: 'BIG_FIVE' | 'MBTI';
+  /** 'pilot' = fixed-choice questions (Class 10/12); 'ai' = chat conversation. */
+  mode?: 'pilot' | 'ai';
   isMinor: boolean;
   demoModeEnabled: boolean;
   openAttempt: { id: string; answered: number } | null;
@@ -63,12 +66,20 @@ export function StartAssessmentPanel({
           <CardTitle className="text-2xl">Hi {userName.split(' ')[0]}, ready to begin?</CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
-          <p className="text-muted-foreground">
-            You will take the <strong>{framework === 'BIG_FIVE' ? 'Big Five' : 'MBTI-style'}</strong> assessment
-            through a natural chat conversation of about 15–16 short questions (roughly 10–15 minutes). Every
-            answer is saved as soon as you send it, so you can leave and continue later. At the end you review
-            your answers and press <strong>Submit</strong> to get your report.
-          </p>
+          {mode === 'pilot' ? (
+            <p className="text-muted-foreground">
+              You will answer about 15 short questions by picking from the choices given (roughly 10 minutes).
+              Every answer is saved as you go, so you can leave and continue later. At the end you review your answers and press <strong>Submit</strong> to get your
+              report.
+            </p>
+          ) : (
+            <p className="text-muted-foreground">
+              You will take the <strong>{framework === 'BIG_FIVE' ? 'Big Five' : 'MBTI-style'}</strong> assessment
+              through a natural chat conversation of about 15–16 short questions (roughly 10–15 minutes). Every
+              answer is saved as soon as you send it, so you can leave and continue later. At the end you review
+              your answers and press <strong>Submit</strong> to get your report.
+            </p>
+          )}
 
           <div className="rounded-lg border border-border bg-muted/50 p-4 text-sm">
             <p className="font-medium">Before you start</p>

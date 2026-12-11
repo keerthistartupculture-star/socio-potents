@@ -4,7 +4,7 @@ import { generateMentorReply, isGeminiConfigured } from '@/services/geminiServic
 import { buildMentorSystemPrompt } from '@/config/prompts/taskPrompts';
 import { isMinorEducationLevel } from '@/config/frameworks';
 import { logger } from '@/lib/logger';
-import { firstName, recommendationLabel, plainList, plainStrengths, plainText, studyApproaches, studyStartingPoint } from '@/lib/parentReport';
+import { firstName, recommendationLabels, plainList, plainStrengths, plainText, studyApproaches, studyStartingPoint } from '@/lib/parentReport';
 import { classifyMessage, crisisReply, guardReply, humanRequestNote } from '@/lib/mentorSafety';
 
 // AI mentor chat (standing chat widget, not part of the assessment interview). One continuous
@@ -53,10 +53,11 @@ export async function listMentorMessages(userId: string) {
 // framework name, type code or raw scores — so it has nothing test-like to repeat back.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function summarizeReport(reportJson: any): string {
-  const topMatches = (reportJson.careerMatches ?? [])
-    .slice(0, 5)
+  const top = (reportJson.careerMatches ?? []).slice(0, 5);
+  const labels = recommendationLabels(top);
+  const topMatches = top
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    .map((c: any) => `${c.title} (${recommendationLabel(c.matchScore, c.reasoning)})`)
+    .map((c: any, i: number) => `${c.title} (${labels[i]})`)
     .join(', ');
   const profile = reportJson.personalityProfile;
   const strengths = profile ? plainStrengths(profile).map((s) => `${s.label} (${s.level.toLowerCase()})`).join(', ') : '';

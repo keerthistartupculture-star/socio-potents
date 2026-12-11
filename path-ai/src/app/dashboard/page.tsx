@@ -12,7 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { buttonClasses } from '@/components/ui/Button';
 import { AccountGuard } from '@/components/auth/AccountGuard';
 import { PersonalityMiniChart } from '@/components/dashboard/PersonalityMiniChart';
-import { recommendationLabel } from '@/lib/parentReport';
+import { recommendationLabels } from '@/lib/parentReport';
 import { pilotStandingOf } from '@/lib/pilot/standing';
 import { DotGridBackground, BlobAccent, PathLines, CompassRings } from '@/components/marketing/BackgroundVectors';
 import { getBranding } from '@/lib/branding';
@@ -202,11 +202,11 @@ export default async function DashboardPage() {
                       )}
                     </CardHeader>
                     <CardContent className="relative z-10 space-y-3">
-                      {latestCompleted.recommendations.map((r) => (
+                      {latestCompleted.recommendations.map((r, i, all) => (
                         <div key={r.id} className="rounded-lg border border-border bg-card p-3">
                           <div className="flex items-center justify-between text-sm">
                             <p className="font-medium">{r.career.title}</p>
-                            <span className="font-semibold" style={{ color: '#8a6d00' }}>{recommendationLabel(r.matchScore, r.reasoning)}</span>
+                            <span className="font-semibold" style={{ color: '#8a6d00' }}>{recommendationLabels(all)[i]}</span>
                           </div>
                         </div>
                       ))}
