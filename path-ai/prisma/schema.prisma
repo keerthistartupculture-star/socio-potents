@@ -451,6 +451,11 @@ model Report {
   generatedAt            DateTime?
   viewedAt               DateTime?
   downloadedAt           DateTime?
+  // Pilot feedback: which starting option the student would try first, and why, in their words.
+  // tryFirstChoice is one of the report's option titles, or NOT_SURE.
+  tryFirstChoice         String?
+  tryFirstReason         String?
+  tryFirstAt             DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

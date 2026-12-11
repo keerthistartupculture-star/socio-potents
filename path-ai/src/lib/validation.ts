@@ -105,6 +105,12 @@ export const respondSchema = z.object({
   durationMs: z.number().int().min(0).max(600_000).optional(),
 });
 
+export const tryFirstSchema = z.object({
+  /** One of the report's starting-option titles, or NOT_SURE. Checked against the report in the route. */
+  choice: z.string().trim().min(1).max(120),
+  reason: z.string().trim().max(500).optional().nullable(),
+});
+
 export const editAnswerSchema = z.object({
   order: z.number().int().min(1),
   responseText: z.string().trim().min(1).max(5000),

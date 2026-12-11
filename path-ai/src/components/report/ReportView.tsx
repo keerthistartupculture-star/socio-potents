@@ -112,7 +112,18 @@ const LEVEL_STYLES = {
   'Fewer signs': 'bg-muted text-muted-foreground',
 } as const;
 
-export function ReportView({ report, reportId, pdfHref }: { report: ReportJson; reportId: string; pdfHref?: string }) {
+export function ReportView({
+  report,
+  reportId,
+  pdfHref,
+  tryFirst,
+}: {
+  report: ReportJson;
+  reportId: string;
+  pdfHref?: string;
+  /** Saved pilot feedback, if the student has already answered. */
+  tryFirst?: { choice: string | null; reason: string | null };
+}) {
   const [copied, setCopied] = useState(false);
   const name = firstName(report.meta.studentName);
   const audience = normalizeAudience(report.meta.audience);
@@ -354,7 +365,12 @@ export function ReportView({ report, reportId, pdfHref }: { report: ReportJson; 
         </Card>
 
         {pilot ? (
-          <PilotOptions pilot={pilot} name={name} exploreSteps={exploreStepsFor(audience)} />
+          <>
+            <PilotOptions pilot={pilot} name={name} exploreSteps={exploreStepsFor(audience)} />
+            {reportId !== 'sample' && (
+              <TryFirstCard reportId={reportId} options={pilot.startingOptions.map((o) => o.title)} saved={tryFirst} />
+            )}
+          </>
         ) : (
           <>
         {/* Career map */}
@@ -536,6 +552,98 @@ function FirstScreenCard({ summary, name, you }: { summary: FirstScreen; name: s
   );
 }
 
+/** Pilot feedback: which option the student would try first, and why — read by counsellors. */
+function TryFirstCard({ reportId, options, saved }: { reportId: string; options: string[]; saved?: { choice: string | null; reason: string | null } }) {
+  const [choice, setChoice] = useState(saved?.choice ?? '');
+  const [reason, setReason] = useState(saved?.reason ?? '');
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>(saved?.choice ? 'saved' : 'idle');
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    if (!choice) {
+      setError('Please choose one option first.');
+      return;
+    }
+    setStatus('saving');
+    setError(null);
+    try {
+      const res = await fetch(`${BASE_PATH}/api/report/${reportId}/try-first`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ choice, reason }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error ?? 'Your answer was not saved. Please try again.');
+        setStatus('idle');
+        return;
+      }
+      setStatus('saved');
+    } catch {
+      setError('Network error — your answer was not saved. Please try again.');
+      setStatus('idle');
+    }
+  }
+
+  const choices = [...options, 'NOT_SURE'];
+  return (
+    <Card className="mt-6">
+      <CardHeader>
+        <CardTitle>Which option would you try first, and why?</CardTitle>
+        <p className="text-xs text-muted-foreground">
+          There is no right answer. It helps your counsellor understand what matters to you.
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <fieldset className="space-y-2">
+          <legend className="sr-only">Option you would try first</legend>
+          {choices.map((c) => (
+            <label key={c} className="flex items-center gap-2 text-sm">
+              <input
+                type="radio"
+                name="try-first"
+                value={c}
+                checked={choice === c}
+                onChange={() => {
+                  setChoice(c);
+                  setStatus('idle');
+                }}
+              />
+              {c === 'NOT_SURE' ? 'Not sure yet' : c}
+            </label>
+          ))}
+        </fieldset>
+        <label htmlFor="try-first-reason" className="block text-sm font-medium">
+          Why? (optional)
+        </label>
+        <textarea
+          id="try-first-reason"
+          className="w-full rounded-md border border-border bg-background p-2 text-sm"
+          rows={3}
+          maxLength={500}
+          value={reason}
+          onChange={(e) => {
+            setReason(e.target.value);
+            setStatus('idle');
+          }}
+          placeholder="For example: I already like making posters for our club."
+        />
+        {error && (
+          <p role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        )}
+        <div className="flex items-center gap-3">
+          <Button size="sm" onClick={save} disabled={status === 'saving'}>
+            {status === 'saving' ? 'Saving…' : 'Save my answer'}
+          </Button>
+          {status === 'saved' && <span className="text-xs text-muted-foreground">Saved. You can change it any time.</span>}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 const STANDING_STYLES: Record<PilotOptionView['standing'], string> = {
   most: 'bg-[#F5C400] text-[#0A0A0A]',
   equal: 'border border-[#0A0A0A] text-[#0A0A0A]',
@@ -561,7 +669,7 @@ function PilotOptions({ pilot, name, exploreSteps }: { pilot: PilotReportSection
               <p className="text-xs text-muted-foreground">{o.category}</p>
               {o.interestReason && (
                 <p className="mt-2 text-sm text-muted-foreground">
-                  <strong className="text-foreground">From the activities {name} chose:</strong> {o.interestReason}
+                  <strong className="text-foreground">From the activities and subjects {name} chose:</strong> {o.interestReason}
                 </p>
               )}
               {o.jobLink && (
