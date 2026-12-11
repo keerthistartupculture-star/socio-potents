@@ -32,6 +32,7 @@ interface PilotText {
   alsoEquallySupported: (titles: string[]) => string;
   alsoSupported: (titles: string[]) => string;
   tieNote: string;
+  checkNextNote: string;
 }
 
 const quoteList = (items: string[]) => {
@@ -63,6 +64,8 @@ const EN: PilotText = {
   alsoSupported: (titles) => `Also supported by the answers, left out for space: ${titles.join(', ')}.`,
   tieNote:
     'Where options are marked "equally supported", the answers did not separate them, so they are not ranked. The order shown is fixed and means nothing.',
+  checkNextNote:
+    'The "Check next" lines are things to look up, not requirements we know apply to you. Subjects, courses and entrance tests differ by state, board and college and can change, and this report does not know your marks or eligibility. Confirm on the official website of the college or board, or with your school counsellor.',
 };
 
 const TEXT: Record<PilotLanguage, PilotText | null> = {
@@ -85,6 +88,8 @@ export interface PilotOptionView {
   preferenceReason: string | null;
   /** The real part of the job those activities connect to (optional: older stored reports lack it). */
   jobLink?: string;
+  /** Subjects, courses and entry routes to verify next (optional: older stored reports lack it). */
+  checkNext?: string;
   actionThisWeek: string;
   /** The exact choices this option rests on, for counsellors and audit. */
   evidence: { questionId: string; optionId: string; label: string }[];
@@ -108,6 +113,8 @@ export interface PilotReportSection {
   tieNote: string | null;
   /** Shown when the requested language has no reviewed templates yet (optional on older reports). */
   languageFallbackNote?: string | null;
+  /** Says the "Check next" lines are things to verify, not known requirements (optional on older reports). */
+  checkNextNote?: string | null;
 }
 
 const LANGUAGE_NAMES: Record<PilotLanguage, string> = { en: 'English', ta: 'Tamil' };
@@ -143,6 +150,7 @@ function optionView(o: StartingOptionResult, t: PilotText): PilotOptionView {
           ? t.preferenceReason(o.rule.preference.phrase)
           : null,
     jobLink: o.rule.jobLink,
+    checkNext: o.rule.checkNext,
     actionThisWeek: o.rule.action,
     evidence: o.evidence.map((e) => ({ questionId: e.questionId, optionId: e.optionId, label: e.label })),
   };
@@ -181,5 +189,6 @@ export function buildPilotReportSection(params: {
     alsoSupportedNote: lower.length ? t.alsoSupported(lower) : null,
     tieNote: hasTie ? t.tieNote : null,
     languageFallbackNote: languageFallbackNote(lang.requested, lang.used),
+    checkNextNote: views.some((v) => v.checkNext) ? t.checkNextNote : null,
   };
 }

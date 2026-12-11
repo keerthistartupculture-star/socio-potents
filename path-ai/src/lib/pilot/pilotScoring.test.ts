@@ -157,6 +157,7 @@ describe('pilot starting options: standing and cut lists (synthetic rules)', () 
     preference,
     jobLink: `Work ${id}`,
     action: `Try ${id}`,
+    checkNext: `Check ${id}`,
   });
   const act = (optionId: string, interests: StartingOptionRule['interests']) => ({ questionId: 'A01', optionId, label: optionId, interests });
 
@@ -289,6 +290,22 @@ describe('result quality: job-linked reasons, tasks and the first screen', () =>
     for (const l of links) expect(l.length).toBeGreaterThan(40);
     expect(new Set(links).size).toBe(links.length);
     for (const o of [...canteen.startingOptions, ...visual.startingOptions]) expect(o.jobLink).toBeTruthy();
+  });
+
+  it('tells school students what to check next for every career, without assuming marks or eligibility', () => {
+    const lines = STARTING_OPTIONS.map((s) => s.checkNext);
+    for (const l of lines) {
+      expect(l).toMatch(/^Check /);
+      expect(l.length).toBeGreaterThan(60);
+      // Things to look up, never claims about the student.
+      expect(l).not.toMatch(/you are eligible|you qualify|your marks|you will get|guaranteed/i);
+    }
+    expect(new Set(lines).size).toBe(lines.length);
+    for (const report of [canteen, visual]) {
+      for (const o of report.startingOptions) expect(o.checkNext).toBeTruthy();
+      expect(report.checkNextNote).toMatch(/does not know your marks or eligibility/);
+      expect(report.checkNextNote).toMatch(/school counsellor/);
+    }
   });
 
   it('uses the agreed mini tasks for Data Analyst and Graphic Designer', () => {
