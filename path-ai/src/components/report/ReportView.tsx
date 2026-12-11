@@ -577,9 +577,15 @@ function PilotOptions({ pilot, name, exploreSteps }: { pilot: PilotReportSection
               <p className="mt-2 rounded-md bg-[#FFFBEA] p-2.5 text-sm">
                 <strong>Try this week:</strong> {o.actionThisWeek}
               </p>
+              {o.checkNext && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  <strong className="text-foreground">Check next:</strong> {o.checkNext}
+                </p>
+              )}
             </div>
           ))}
         </div>
+        {pilot.checkNextNote && <p className="mt-3 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">{pilot.checkNextNote}</p>}
         {pilot.alsoEquallySupportedNote && <p className="mt-3 text-xs text-muted-foreground">{pilot.alsoEquallySupportedNote}</p>}
         {pilot.alsoSupportedNote && <p className="mt-1 text-xs text-muted-foreground">{pilot.alsoSupportedNote}</p>}
         <div className="mt-5 grid gap-4 sm:grid-cols-2">

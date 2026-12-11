@@ -300,9 +300,11 @@ function pilotOptionsPdf(pilot: PilotReportSection, name: string, exploreSteps: 
         o.interestReason ? h(Text, { style: { marginBottom: 2 } }, `From the activities ${name} chose: ${o.interestReason}`) : null,
         o.jobLink ? h(Text, { style: { marginBottom: 2 } }, `In the job: ${o.jobLink}`) : null,
         o.preferenceReason ? h(Text, { style: { marginBottom: 2 } }, `From everyday preferences: ${o.preferenceReason}`) : null,
-        h(Text, { style: { ...styles.box, fontSize: 9.5 } }, `Try this week: ${o.actionThisWeek}`)
+        h(Text, { style: { ...styles.box, fontSize: 9.5 } }, `Try this week: ${o.actionThisWeek}`),
+        o.checkNext ? h(Text, { style: { marginTop: 3, fontSize: 9 } }, `Check next: ${o.checkNext}`) : null
       )
     ),
+    pilot.checkNextNote ? h(Text, { key: 'po-check', style: styles.basis }, pilot.checkNextNote) : null,
     pilot.alsoEquallySupportedNote ? h(Text, { key: 'po-also', style: styles.note }, pilot.alsoEquallySupportedNote) : null,
     pilot.alsoSupportedNote ? h(Text, { key: 'po-lower', style: styles.note }, pilot.alsoSupportedNote) : null,
     h(

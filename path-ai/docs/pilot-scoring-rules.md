@@ -8,7 +8,7 @@ code does. It does not show that the method is valid.
 | What | Version | Where |
 |---|---|---|
 | Question bank | `pilot-bank-2026.12.1` | `src/lib/pilot/questionBank.ts` |
-| Scoring rules | `pilot-rules-2026.12.3` | `src/lib/pilot/scoringRules.ts`, `src/lib/pilot/startingOptions.ts` |
+| Scoring rules | `pilot-rules-2026.12.4` | `src/lib/pilot/scoringRules.ts`, `src/lib/pilot/startingOptions.ts` |
 | Report wording | follows the rules version | `src/lib/pilot/reportTemplates.ts` |
 
 Both version strings live in `src/lib/pilot/versions.ts`. Every pilot attempt stores them on its
@@ -47,7 +47,7 @@ keeps them in `reportJson.pilot`.
   saved (`QuestionResponse.note`) and shown on the review screen, but **it is never scored**.
   A test checks that adding notes changes nothing.
 
-## Scoring rules (`pilot-rules-2026.12.3`)
+## Scoring rules (`pilot-rules-2026.12.4`)
 
 1. **Answers.** Only answers to served (reviewed) questions are used. An answer is ignored if it
    names an unknown choice, has duplicate choices or has more choices than allowed. Only the first
@@ -94,6 +94,14 @@ keeps them in `reportJson.pilot`.
      that work those activities connect to (`jobLink`, one per option). The second names an
      everyday preference, and appears only when the answers lean that way. Each option also has
      one action to try this week.
+   - **Check next.** Each option has one "Check next" line (`checkNext`) for school students:
+     the subjects, courses and entry routes to look up for that work, worded as things to verify
+     ("Check which…", "Check whether…"). It never states that the student qualifies, never refers
+     to their marks, and is the same for every student who gets that option. Under the options,
+     one note says these are things to look up, that requirements differ by state, board and
+     college, that the report does not know the student's marks or eligibility, and to confirm with
+     the official college or board website or the school counsellor. Older stored reports show no
+     check-next lines.
    - **First screen.** The report and the PDF open with a summary (`firstScreenSummary` in
      `src/lib/parentReport.ts`): the two strengths that came through most clearly, the starting
      options with their standing, and one action to try this week. The action comes from the
@@ -126,6 +134,10 @@ keeps them in `reportJson.pilot`.
      reviewer.
   2. Register a Tamil-capable font in `src/services/pdfService.ts`. The current Helvetica cannot
      render Tamil script.
+- **Check-next review.** The 14 `checkNext` lines name Indian courses and tests (B.Com, BBA,
+  B.Des, B.Sc Nursing, GNM, B.Ed, BA LLB, CLAT…) from general knowledge. A counsellor should
+  check them against current state and board rules before the pilot, and they should be
+  re-checked each admission year.
 - **Specialist review.** The axis values, the 0.25 threshold and the activity→option links were
   written by hand. They are not taken from a validated instrument. The open issues in
   `docs/assessment-method.md` §6 still apply.
