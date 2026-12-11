@@ -55,10 +55,10 @@ const EN: PilotText = {
     'not-enough': () => 'There were not enough planning answers to say anything about planning.',
   },
   standing: STANDING_LABELS_EN,
-  interestReason: (labels, phrase) => `Chose ${quoteList(labels)} — activities that involve ${phrase}.`,
+  interestReason: (labels, phrase) => `Chose ${quoteList(labels)} — choices that involve ${phrase}.`,
   preferenceReason: (phrase) => `The answers also leaned towards ${phrase}, which this work often uses.`,
   preferencesOnlyReason:
-    'Suggested from everyday preferences only, because few activities were picked. Treat it as a weaker lead.',
+    'Suggested from everyday preferences only, because few activities or subjects were picked. Treat it as a weaker lead.',
   alsoEquallySupported: (titles) =>
     `Also just as well supported by the answers, left out only for space: ${titles.join(', ')}.`,
   alsoSupported: (titles) => `Also supported by the answers, left out for space: ${titles.join(', ')}.`,

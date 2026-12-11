@@ -7,8 +7,8 @@ code does. It does not show that the method is valid.
 
 | What | Version | Where |
 |---|---|---|
-| Question bank | `pilot-bank-2026.12.1` | `src/lib/pilot/questionBank.ts` |
-| Scoring rules | `pilot-rules-2026.12.4` | `src/lib/pilot/scoringRules.ts`, `src/lib/pilot/startingOptions.ts` |
+| Question bank | `pilot-bank-2026.12.2` | `src/lib/pilot/questionBank.ts` |
+| Scoring rules | `pilot-rules-2026.12.5` | `src/lib/pilot/scoringRules.ts`, `src/lib/pilot/startingOptions.ts` |
 | Report wording | follows the rules version | `src/lib/pilot/reportTemplates.ts` |
 
 Both version strings live in `src/lib/pilot/versions.ts`. Every pilot attempt stores them on its
@@ -33,8 +33,15 @@ keeps them in `reportJson.pilot`.
 
 ## Questions
 
-- 14 fixed questions, asked in the same order for everyone. 12 are preference questions (choose
-  one) and 2 are activity questions (choose up to 3, and up to 2).
+- 15 fixed questions, asked in the same order for everyone. 12 are preference questions (choose
+  one) and 3 are activity questions: school activities (up to 3), jobs in a group project (up to
+  2) and favourite school subjects (A03, up to 2).
+- **Subjects count like activities.** Each subject choice points to interests the same way an
+  activity does (for example Biology → health and science, Computer science → computers), so
+  career options rest on activities **and** subjects, not on personality alone. "Physical
+  education or sports" and "None of these stands out" point to no interest on purpose, so every
+  student can answer honestly; a test allows only these two to lead to no option. Report reasons
+  now say "From the activities and subjects … chose" and "choices that involve…".
 - **Only reviewed questions are used.** Each question has `reviewStatus`. A question marked
   `DRAFT` is not shown and is not scored, even if an old answer to it exists.
   > The shipped questions are marked `REVIEWED` so the flow runs end to end, but **no counsellor
@@ -47,7 +54,7 @@ keeps them in `reportJson.pilot`.
   saved (`QuestionResponse.note`) and shown on the review screen, but **it is never scored**.
   A test checks that adding notes changes nothing.
 
-## Scoring rules (`pilot-rules-2026.12.4`)
+## Scoring rules (`pilot-rules-2026.12.5`)
 
 1. **Answers.** Only answers to served (reviewed) questions are used. An answer is ignored if it
    names an unknown choice, has duplicate choices or has more choices than allowed. Only the first
@@ -134,6 +141,8 @@ keeps them in `reportJson.pilot`.
      reviewer.
   2. Register a Tamil-capable font in `src/services/pdfService.ts`. The current Helvetica cannot
      render Tamil script.
+- **Subjects question review.** A03's wording, its choices and which interests each subject
+  points to were written by hand. A counsellor should check them with the other questions.
 - **Check-next review.** The 14 `checkNext` lines name Indian courses and tests (B.Com, BBA,
   B.Des, B.Sc Nursing, GNM, B.Ed, BA LLB, CLAT…) from general knowledge. A counsellor should
   check them against current state and board rules before the pilot, and they should be
@@ -148,3 +157,12 @@ keeps them in `reportJson.pilot`.
   first answer and updates the stored choices and the shown text together, keeping the note. This
   was tried end-to-end against a local database on 10 Dec (through the server, not by clicking
   the review screen).
+
+## Pilot feedback: "Which option would you try first, and why?"
+
+Pilot reports (not the public sample) end the starting options with this question. The student
+picks one of the options their report showed, or "Not sure yet", and may add a reason (up to
+500 characters). It is saved on the report (`tryFirstChoice`, `tryFirstReason`, `tryFirstAt`;
+migration `20261211090000_report_try_first`) through `POST /api/report/[id]/try-first`, which
+accepts only the report owner and only an option that report showed. Counsellors and admins see
+the answer in the admin **Reports** list ("Would try first"). It is never used for scoring.

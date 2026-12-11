@@ -9,6 +9,9 @@ interface ReportRow {
   id: string;
   status: string;
   personalityResultLabel: string | null;
+  /** Pilot feedback from the student (null until they answer). */
+  tryFirstChoice: string | null;
+  tryFirstReason: string | null;
   generatedAt: string | null;
   viewedAt: string | null;
   user: { name: string; email: string };
@@ -50,6 +53,7 @@ export default function AdminReportsPage() {
                 <th className="p-3">Result</th>
                 <th className="p-3">Status</th>
                 <th className="p-3">Viewed</th>
+                <th className="p-3">Would try first</th>
                 <th className="p-3">Actions</th>
               </tr>
             </thead>
@@ -64,6 +68,16 @@ export default function AdminReportsPage() {
                   <td className="p-3">{r.personalityResultLabel ?? '—'}</td>
                   <td className="p-3">{r.status}</td>
                   <td className="p-3">{r.viewedAt ? 'Yes' : 'No'}</td>
+                  <td className="max-w-xs p-3">
+                    {r.tryFirstChoice ? (
+                      <>
+                        <p className="font-medium">{r.tryFirstChoice === 'NOT_SURE' ? 'Not sure yet' : r.tryFirstChoice}</p>
+                        {r.tryFirstReason && <p className="text-xs text-muted-foreground">“{r.tryFirstReason}”</p>}
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </td>
                   <td className="p-3">
                     <div className="flex gap-2">
                       <a href={`${BASE_PATH}/api/report/${r.id}/pdf`}><Button size="sm" variant="outline">View</Button></a>

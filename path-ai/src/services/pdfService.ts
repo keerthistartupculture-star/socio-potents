@@ -297,7 +297,7 @@ function pilotOptionsPdf(pilot: PilotReportSection, name: string, exploreSteps: 
           h(Text, { style: { ...styles.pill, ...STANDING_PILL[o.standing] } }, o.standingLabel)
         ),
         h(Text, { style: styles.careerCategory }, o.category),
-        o.interestReason ? h(Text, { style: { marginBottom: 2 } }, `From the activities ${name} chose: ${o.interestReason}`) : null,
+        o.interestReason ? h(Text, { style: { marginBottom: 2 } }, `From the activities and subjects ${name} chose: ${o.interestReason}`) : null,
         o.jobLink ? h(Text, { style: { marginBottom: 2 } }, `In the job: ${o.jobLink}`) : null,
         o.preferenceReason ? h(Text, { style: { marginBottom: 2 } }, `From everyday preferences: ${o.preferenceReason}`) : null,
         h(Text, { style: { ...styles.box, fontSize: 9.5 } }, `Try this week: ${o.actionThisWeek}`),

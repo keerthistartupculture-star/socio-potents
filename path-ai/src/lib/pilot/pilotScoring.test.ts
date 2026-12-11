@@ -251,12 +251,32 @@ describe('pilot question bank content', () => {
     served.slice(1).forEach((q, i) => expect(q.context).not.toBe(served[i].context));
   });
 
-  it('every activity choice leads to at least one starting option', () => {
+  it('every activity or subject choice leads to at least one starting option, except the deliberately neutral ones', () => {
+    // A03 (subjects) offers PE and "none" so every student can answer honestly; they point to no career.
+    const NEUTRAL = new Set(['A03:pe', 'A03:none']);
     for (const q of served.filter((x) => x.kind === 'activity')) {
       for (const o of q.options) {
-        expect(STARTING_OPTIONS.some((s) => s.interests.some((i) => o.interests?.includes(i)))).toBe(true);
+        const leads = STARTING_OPTIONS.some((s) => s.interests.some((i) => o.interests?.includes(i)));
+        expect(leads, `${q.id}:${o.id}`).toBe(!NEUTRAL.has(`${q.id}:${o.id}`));
       }
     }
+  });
+
+  it('asks about favourite subjects, so options never rest on activities and personality alone', () => {
+    const subjects = served.find((q) => q.id === 'A03');
+    expect(subjects?.kind).toBe('activity');
+    expect(subjects?.text).toMatch(/subjects/);
+    // Two students with identical everyday preferences and no activities picked, but different
+    // subjects, must get different options grounded in their subject (not personality alone).
+    const withBio = scorePilotAnswers('BIG_FIVE', [...SHARED_PREFERENCES, { questionId: 'A03', optionIds: ['biology'] }]);
+    const withArt = scorePilotAnswers('BIG_FIVE', [...SHARED_PREFERENCES, { questionId: 'A03', optionIds: ['art'] }]);
+    const bio = pickStartingOptions(withBio).options;
+    const art = pickStartingOptions(withArt).options;
+    expect(bio.map((o) => o.rule.careerTitle)).toContain('Registered Nurse');
+    expect(art.map((o) => o.rule.careerTitle)).toContain('Graphic Designer');
+    // Grounded in the subject they picked, so not a preferences-only lead.
+    expect(bio.find((o) => o.rule.careerTitle === 'Registered Nurse')?.basis).toBe('activities');
+    expect(art.find((o) => o.rule.careerTitle === 'Graphic Designer')?.basis).toBe('activities');
   });
 
   it('every starting option links to a seeded career', () => {

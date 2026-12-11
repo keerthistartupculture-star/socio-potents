@@ -39,7 +39,7 @@ export default async function ReportPage({ params }: { params: { id: string } })
   return (
     <AccountGuard ownerId={userId}>
       {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-      <ReportView report={report.reportJson as any} reportId={report.id} />
+      <ReportView report={report.reportJson as any} reportId={report.id} tryFirst={{ choice: report.tryFirstChoice, reason: report.tryFirstReason }} />
     </AccountGuard>
   );
 }

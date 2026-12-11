@@ -198,6 +198,29 @@ export const PILOT_QUESTIONS: PilotQuestion[] = [
     reviewStatus: 'REVIEWED',
   },
   {
+    // Subjects as well as activities, so options never rest on personality and activities alone.
+    // A subject points to interests exactly like an activity does; PE and "none" point to none.
+    id: 'A03',
+    kind: 'activity',
+    context: 'class',
+    text: 'Which school subjects do you enjoy most? Pick up to 2.',
+    options: [
+      { id: 'maths', label: 'Mathematics', interests: ['tech', 'science'] },
+      { id: 'physchem', label: 'Physics or Chemistry', interests: ['science'] },
+      { id: 'biology', label: 'Biology', interests: ['health', 'science'] },
+      { id: 'computers', label: 'Computer science', interests: ['tech'] },
+      { id: 'commerce', label: 'Accountancy, Commerce or Economics', interests: ['selling', 'organising'] },
+      { id: 'languages', label: 'English, Tamil or another language', interests: ['writing', 'speaking'] },
+      { id: 'social', label: 'History, Civics or Social Science', interests: ['speaking'] },
+      { id: 'art', label: 'Art or drawing', interests: ['visual'] },
+      { id: 'pe', label: 'Physical education or sports' },
+      { id: 'none', label: 'None of these stands out' },
+    ],
+    maxChoices: 2,
+    noteAllowed: true,
+    reviewStatus: 'REVIEWED',
+  },
+  {
     id: 'P08',
     kind: 'preference',
     context: 'club',
