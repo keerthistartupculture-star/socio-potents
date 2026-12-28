@@ -213,21 +213,6 @@ export default async function DashboardPage() {
                     </CardContent>
                   </Card>
                 )}
-
-                {/* Phase 4: practical skill checks. Offered, never assigned — the learner chooses. */}
-                <Card>
-                  <CardContent className="flex flex-wrap items-center justify-between gap-3 py-5">
-                    <div>
-                      <p className="font-semibold">Try a practical skill check</p>
-                      <p className="text-sm text-muted-foreground">
-                        Short real-work tasks marked by a trainer, showing which skills to build next. You choose the pathway.
-                      </p>
-                    </div>
-                    <Link href="/pathways" className={buttonClasses({ variant: 'outline', size: 'sm' })}>
-                      See skill pathways
-                    </Link>
-                  </CardContent>
-                </Card>
               </div>
 
               {/* Side column: history timeline */}

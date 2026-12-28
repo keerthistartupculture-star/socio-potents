@@ -1,7 +1,6 @@
 import { EducationLevel } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
-import { seedPathways } from './seedPathways';
 import { createPrismaClient } from '../src/lib/createPrismaClient';
 
 const prisma = createPrismaClient();
@@ -335,8 +334,6 @@ async function main() {
   }
   console.log(`Seeded ${mbtiQuestions.length} MBTI questions.`);
 
-  await seedPathways(prisma);
-
   // Seed admin (SUPER_ADMIN). With SEED_ADMIN_PASSWORD set, the account uses that password, and an
   // existing account is reset to it on every start (how a lost admin password is recovered on
   // Render). Without it, a new account gets a random password printed once. Emails are stored
@@ -370,21 +367,6 @@ async function main() {
     console.log('─────────────────────────────────────────────');
   } else {
     console.log('Seed admin already exists, skipping.');
-  }
-
-  // Optional TRAINER account for marking skill checks. Only created when both env vars are set
-  // (e.g. on Render); an existing account is left untouched so its password is never reset here.
-  const trainerEmail = process.env.SEED_TRAINER_EMAIL?.trim().toLowerCase();
-  const trainerPassword = process.env.SEED_TRAINER_PASSWORD;
-  if (trainerEmail && trainerPassword) {
-    const existingTrainer = await prisma.adminUser.findUnique({ where: { email: trainerEmail } });
-    if (!existingTrainer) {
-      const passwordHash = await bcrypt.hash(trainerPassword, 12);
-      await prisma.adminUser.create({ data: { email: trainerEmail, passwordHash, name: 'Trainer', role: 'TRAINER' } });
-      console.log(`Seed trainer created: ${trainerEmail}`);
-    } else {
-      console.log('Seed trainer already exists, skipping.');
-    }
   }
 
   console.log('Seeding complete.');

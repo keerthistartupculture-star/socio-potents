@@ -3,13 +3,12 @@ import Link from 'next/link';
 import { getAdminSession } from '@/lib/adminAuth';
 import { AdminLogoutButton } from '@/components/admin/AdminLogoutButton';
 
-// Menu entries per role. Trainers only mark skill checks; the APIs enforce the same limits.
+// Menu entries per role; the APIs enforce the same limits.
 const STAFF = ['ADMIN', 'SUPER_ADMIN', 'COUNSELOR'];
 const NAV: { href: string; label: string; roles: string[] }[] = [
   { href: '/admin/dashboard', label: 'Dashboard', roles: STAFF },
   { href: '/admin/recovery', label: 'Recovery', roles: STAFF },
   { href: '/admin/mentor-flags', label: 'Mentor review', roles: STAFF },
-  { href: '/admin/skill-checks', label: 'Skill-check marking', roles: ['ADMIN', 'SUPER_ADMIN', 'TRAINER'] },
   { href: '/admin/users', label: 'Users', roles: STAFF },
   { href: '/admin/assessments', label: 'Assessments', roles: STAFF },
   { href: '/admin/questions', label: 'Questions', roles: ['ADMIN', 'SUPER_ADMIN'] },
@@ -20,7 +19,8 @@ const NAV: { href: string; label: string; roles: string[] }[] = [
 
 export default async function AdminProtectedLayout({ children }: { children: React.ReactNode }) {
   const admin = await getAdminSession();
-  if (!admin) redirect('/admin/login');
+  // TRAINER accounts only marked skill checks, which no longer exist, so there is nothing for them here.
+  if (!admin || !STAFF.includes(admin.role)) redirect('/admin/login');
 
   return (
     <div className="flex min-h-screen">

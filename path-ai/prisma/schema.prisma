@@ -548,6 +548,8 @@ model SystemSettings {
 }
 
 // ─── Pathways & practical skill checks (Phase 4) ─────────────────────────────
+// RETIRED: the feature was removed from the app. The tables are kept only so existing learner
+// answers are not deleted; nothing reads or writes them.
 // A pathway is one domain + role level (pilot: Digital Marketing, entry level). Its skills,
 // tasks and marking criteria are authored with trainers/employers; contentStatus records
 // whether a trainer has signed the content off. Learners choose a pathway themselves.

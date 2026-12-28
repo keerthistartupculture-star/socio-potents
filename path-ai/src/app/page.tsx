@@ -1,20 +1,13 @@
 import Link from 'next/link';
-import { GraduationCap, School, Building2, Briefcase, UserRound, MessageSquare, Brain, Compass, Map } from 'lucide-react';
+import { GraduationCap, School, Building2, Briefcase } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { DotGridBackground, StaircaseAccent } from '@/components/marketing/BackgroundVectors';
 import { PersonalitySnapshotCard } from '@/components/marketing/PersonalitySnapshotCard';
 import { TrustStrip } from '@/components/marketing/TrustStrip';
 import { StepFlow } from '@/components/marketing/StepFlow';
 import { FrameworkCompare } from '@/components/marketing/FrameworkCompare';
+import { HOW_IT_WORKS } from '@/config/howItWorks';
 import { getBranding } from '@/lib/branding';
-
-const steps = [
-  { title: 'Tell us about yourself', desc: 'Education level and goals — this decides whether you get Big Five or MBTI.', icon: UserRound },
-  { title: 'Talk to AI', desc: 'A natural chat conversation, not a boring form.', icon: MessageSquare },
-  { title: 'Discover your personality', desc: 'Big Five or MBTI, scored automatically and matched to your education level.', icon: Brain },
-  { title: 'Explore careers', desc: 'Careers ranked by how well your personality preferences fit each one.', icon: Compass },
-  { title: 'Get your roadmap', desc: 'A personalized report with a 30/60/90-day action plan.', icon: Map },
-];
 
 const audiences = [
   { title: 'Class 10 Students', framework: 'Big Five', desc: 'Personality mapped through situational, story-based scenarios.', icon: School },
@@ -79,10 +72,9 @@ export default async function LandingPage() {
           <span className="font-mono text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             The route
           </span>
-          <h2 className="mt-2 font-serif text-2xl font-semibold sm:text-3xl">Five stops to a career roadmap</h2>
-          <p className="mt-3 text-muted-foreground">Every session follows the same path — the AI adapts the questions, not the structure.</p>
+          <h2 className="mt-2 font-serif text-2xl font-semibold sm:text-3xl">Three steps to your report</h2>
         </div>
-        <StepFlow steps={steps} accentColor={branding.primaryColor} />
+        <StepFlow steps={HOW_IT_WORKS} accentColor={branding.primaryColor} />
       </section>
 
       {/* ---------- Audiences ---------- */}
