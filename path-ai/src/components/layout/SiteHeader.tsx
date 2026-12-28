@@ -9,7 +9,6 @@ import type { Branding } from '@/lib/branding';
 import { BASE_PATH } from '@/lib/basePath';
 
 const NAV_LINKS = [
-  { href: '/pathways', label: 'Skill Pathways' },
   { href: '/how-it-works', label: 'How It Works' },
   { href: '/careers', label: 'Careers' },
   { href: '/about', label: 'About' },
@@ -29,7 +28,7 @@ export function SiteHeader({ branding }: { branding: Branding }) {
           >
             <Compass className="h-5 w-5 text-black" strokeWidth={2.5} />
           </span>
-          <span>{branding.productName}</span>
+          <span className="whitespace-nowrap">{branding.productName}</span>
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
           {NAV_LINKS.map((l) => (
@@ -50,10 +49,10 @@ export function SiteHeader({ branding }: { branding: Branding }) {
             </>
           ) : (
             <>
-              <Link href="/login" className="text-sm font-medium text-muted-foreground hover:text-foreground hover:underline">Log in</Link>
+              <Link href="/login" className="hidden whitespace-nowrap text-sm font-medium text-muted-foreground hover:text-foreground hover:underline sm:block">Log in</Link>
               <Link
                 href="/register"
-                className={buttonClasses({ size: 'sm', className: 'font-semibold text-black hover:brightness-95' })}
+                className={buttonClasses({ size: 'sm', className: 'whitespace-nowrap font-semibold text-black hover:brightness-95' })}
                 style={{ backgroundColor: branding.primaryColor }}
               >
                 Start Assessment
@@ -80,6 +79,12 @@ export function SiteHeader({ branding }: { branding: Branding }) {
               {l.label}
             </Link>
           ))}
+          {/* "Log in" does not fit beside the button on phones, so it lives in the menu there. */}
+          {!session && (
+            <Link href="/login" onClick={() => setMenuOpen(false)} className="block py-2.5 text-sm font-medium sm:hidden">
+              Log in
+            </Link>
+          )}
         </nav>
       )}
     </header>

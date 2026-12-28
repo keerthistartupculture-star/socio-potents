@@ -17,7 +17,7 @@ const variantClasses: Record<NonNullable<ButtonProps['variant']>, string> = {
 const sizeClasses: Record<NonNullable<ButtonProps['size']>, string> = {
   sm: 'h-9 px-3 text-sm',
   md: 'h-11 px-5 text-sm',
-  lg: 'h-13 px-8 text-base',
+  lg: 'h-12 px-8 text-base',
 };
 
 /** Button styling for elements that must stay links (<a>/<Link>). Wrapping a <button> inside a

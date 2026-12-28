@@ -29,8 +29,7 @@ export default function AdminLoginPage() {
       setError(data.error ?? 'Invalid credentials.');
       return;
     }
-    // Trainers only mark skill checks, so they start on the marking queue.
-    router.push(data.role === 'TRAINER' ? '/admin/skill-checks' : '/admin/dashboard');
+    router.push('/admin/dashboard');
   }
 
   return (
