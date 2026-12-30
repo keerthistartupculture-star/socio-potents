@@ -9,9 +9,9 @@ import type { Branding } from '@/lib/branding';
 import { BASE_PATH } from '@/lib/basePath';
 
 const NAV_LINKS = [
-  { href: '/how-it-works', label: 'How It Works' },
-  { href: '/careers', label: 'Careers' },
   { href: '/about', label: 'About' },
+  { href: '/careers', label: 'Careers' },
+  { href: '/how-it-works', label: 'How It Works' },
 ];
 
 export function SiteHeader({ branding }: { branding: Branding }) {
