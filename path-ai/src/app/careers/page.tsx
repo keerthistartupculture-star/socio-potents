@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { CareerCategories } from '@/components/careers/CareerCategories';
+import { DotGridBackground, BlobAccent } from '@/components/marketing/BackgroundVectors';
 import { getBranding } from '@/lib/branding';
 
 const asStrings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
@@ -15,10 +16,23 @@ export default async function CareersPage() {
   ]);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-14 sm:py-20">
-      <h1 className="font-serif text-4xl font-semibold tracking-tight sm:text-5xl">Explore careers</h1>
-      <p className="mt-4 text-lg text-muted-foreground">Pick a category to see its careers and what each one involves.</p>
-      <div className="mt-10">
+    <div>
+      <section className="relative overflow-hidden border-b border-border bg-white">
+        <DotGridBackground className="absolute inset-0 h-full w-full text-muted-foreground/30" />
+        <BlobAccent flip className="pointer-events-none absolute -right-24 -top-24 h-[360px] w-[360px] opacity-[0.07]" />
+        <div className="relative z-10 mx-auto max-w-5xl px-4 py-14">
+          <span
+            className="inline-block rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide text-black"
+            style={{ backgroundColor: branding.primaryColor }}
+          >
+            Career Database
+          </span>
+          <h1 className="mt-4 text-3xl font-bold">Explore Careers</h1>
+          <p className="mt-2 text-muted-foreground">Click any career to see its details.</p>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-5xl px-4 py-12">
         <CareerCategories
           accentColor={branding.primaryColor}
           categories={categories.map((cat) => ({
